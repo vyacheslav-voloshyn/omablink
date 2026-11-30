@@ -425,6 +425,7 @@ BarWidget {
       var now = Date.now()
       var gap = root.lastTickMs > 0 ? (now - root.lastTickMs) / 1000 - 1 : 0
       root.lastTickMs = now
+      if (gap > 5) root.idleTicks += Math.round(gap)
 
       if (root.breaking) {
         // The finale is still playing; the break itself is already over.
@@ -433,8 +434,6 @@ BarWidget {
         if (root.breakRemaining <= 0) root.completeBreak()
         return
       }
-
-      if (gap > 5) root.idleTicks += Math.round(gap)
 
       root.refreshHolds()
 
