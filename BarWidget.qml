@@ -267,13 +267,12 @@ BarWidget {
     var released = next.length === 0 && root.holds.length > 0
     root.holds = next
     // A break that waited out the hold follows one heads-up period later, at
-    // least a minute, instead of covering the screen within seconds. The
-    // heads-up goes out on the first release only: a hold that flaps would
-    // otherwise send one per drop.
+    // least a minute, instead of covering the screen within seconds. Its
+    // heads-up goes out once per deferred break (releaseWarned is set when it
+    // is sent): a hold that flaps would otherwise send one per drop.
     if (released && root.deferReason !== "") {
       root.elapsed = Model.slotIn(root.elapsed, root.config, Model.leadSeconds(root.config))
       if (!root.releaseWarned) root.headsUpFor = ""
-      root.releaseWarned = true
       root.deferReason = ""
     }
   }
@@ -583,6 +582,10 @@ BarWidget {
         return
       }
 
+      // Nothing is due, so nothing waits for the typing to stop: a settings
+      // change, a rest or a manual break can take the due break away.
+      root.inputWait = 0
+
       // One heads-up per cycle, named after the tier the slot will be so a
       // postponed break earns a fresh warning.
       var next = root.secondsToNext <= root.config.headsUpSeconds
@@ -592,6 +595,7 @@ BarWidget {
       if (root.config.headsUpSeconds > 0 && next !== "" && root.headsUpFor !== next
           && root.holds.length === 0) {
         root.headsUpFor = next
+        root.releaseWarned = root.deferredOnce
         root.notify(Model.tierTitle(next) + " in " + Model.formatRemaining(root.secondsToNext),
                     next === "lock" ? "The screen locks after the countdown."
                                     : "Wrap up what you are typing.")
