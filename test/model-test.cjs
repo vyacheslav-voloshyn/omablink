@@ -163,6 +163,9 @@ assert.deepStrictEqual(Model.tiersRestedBy(20, settings), ["micro"])
 assert.deepStrictEqual(Model.tiersRestedBy(119, settings), ["micro"])
 assert.deepStrictEqual(Model.tiersRestedBy(120, settings), ["micro", "long", "lock"])
 assert.deepStrictEqual(Model.tiersRestedBy(120, noLock), ["micro", "long"])
+const longEyeBreak = Object.assign({}, settings, { breakSeconds: 300, longSeconds: 60 })
+assert.deepStrictEqual(Model.tiersRestedBy(60, longEyeBreak), ["micro", "long", "lock"])
+assert.deepStrictEqual(Model.tiersRestedBy(60, Object.assign({}, longEyeBreak, { longEnabled: false, lockEnabled: false })), [])
 
 // The label counts down to the next slot, and names what that slot will be.
 assert.strictEqual(Model.secondsToNext({ micro: 0, long: 0, lock: 0 }, settings), 1200)

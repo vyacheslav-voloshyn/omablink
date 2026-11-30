@@ -238,7 +238,7 @@ function nextTier(elapsed, settings) {
     micro: (elapsed.micro || 0) + ahead,
     long: (elapsed.long || 0) + ahead,
     lock: (elapsed.lock || 0) + ahead
-  }, settings) || "micro"
+  }, settings)
 }
 
 // A copy of `elapsed` whose next slot comes in `seconds`. Only the eye clock
@@ -268,16 +268,17 @@ function tiersResetBy(kind) {
 // An absence already was the break for every tier whose rest fits in it, so
 // it counts instead of queueing one for the moment you sit back down: the
 // eye break after breakSeconds, the long break and the lock after a
-// stand-up's length.
+// stand-up's length. A stand-up rests the eyes too, even when the eye break
+// is set longer than the stand-up.
 function tiersRestedBy(awaySeconds, settings) {
   var away = Math.round(Number(awaySeconds) || 0)
-  var rested = []
-  if (away >= settings.breakSeconds) rested.push("micro")
+  var longer = []
   if (away >= settings.longSeconds) {
-    if (tierEnabled("long", settings)) rested.push("long")
-    if (tierEnabled("lock", settings)) rested.push("lock")
+    if (tierEnabled("long", settings)) longer.push("long")
+    if (tierEnabled("lock", settings)) longer.push("lock")
   }
-  return rested
+  var rested = away >= settings.breakSeconds || longer.length > 0 ? ["micro"] : []
+  return rested.concat(longer)
 }
 
 function tierDuration(kind, settings) {
