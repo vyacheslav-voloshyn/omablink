@@ -4,7 +4,7 @@
   "name": "Omablink",
   "version": "1.6.1",
   "author": "vyacheslav-voloshyn",
-  "description": "Eye-rest, stand-up and screen-lock breaks with a blink hint and daily stats",
+  "description": "Eye breaks that wait for you: they hold during calls, meetings, typing and dictation, then keep an even rhythm. 20-20-20 eye rest, hourly stand-up, optional screen lock, blink hints, one-click presets, daily stats.",
   "kinds": [
     "bar-widget"
   ],

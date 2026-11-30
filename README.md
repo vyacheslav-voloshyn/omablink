@@ -27,9 +27,9 @@ and its daily stats in `~/.local/state/omarchy/omablink.json`.
 | Reminder | Default | Skip |
 |---|---|---|
 | Eye break, fullscreen | every 20 min, 20 s | hold `Esc` |
-| Long break, "stand up" | at the first eye break after 4 h, 2 min | hold `Esc` |
-| Screen lock, after a countdown | at the first eye break after 45 min | no |
-| Blink hint, a corner card ![Blink hint](assets/blink.png) | every 5 min, not during a hold | goes by itself |
+| Long break, "stand up" | at the first eye break after 60 min, 3 min | hold `Esc` |
+| Screen lock, after a countdown | off (the `Lock` preset: first eye break after 45 min) | no |
+| Blink hint, a corner card ![Blink hint](assets/blink.png) | every 10 min, not during a hold | goes by itself |
 
 During a break your screen drifts out of focus into fog that breathes on a
 six-second cycle, with a tip on what to do; when it ends, the fog clears and
@@ -59,6 +59,20 @@ out to that and gets its heads-up.
 
 ## Settings
 
+Three presets sit at the top of the panel, and one click sets the whole
+schedule. They change only the schedule; holds and the bar icon stay as they
+are.
+
+| Preset | Eye break | Stand up | Screen lock | Blink hint |
+|---|---|---|---|---|
+| `20-20-20` | every 20 min, 20 s | off | off | every 10 min |
+| `Hourly` (default) | every 20 min, 20 s | every 60 min, 3 min | off | every 10 min |
+| `Lock` | every 30 min, 30 s | off | every 45 min | every 10 min |
+
+`20-20-20` is the eye rule of the American Academy of Ophthalmology. `Hourly`
+follows OSHA and the UK HSE, who suggest a short break from the screen every
+hour. Change any value afterwards and the panel says `custom`.
+
 The panel has the schedule and the switches. The lengths you set once (lock
 countdown, postpone, idle, heads-up, pause, blink hint length) and the meeting
 pattern and calendar file are set in the widget's entry in
@@ -73,9 +87,9 @@ writes to the same entry.
 | Key | Default | Meaning |
 |---|---|---|
 | `workMinutes` / `breakSeconds` | 20 / 20 | Eye break interval / length |
-| `longEnabled`, `longMinutes` / `longSeconds` | true, 240 / 120 | Long break |
-| `lockEnabled`, `lockMinutes`, `lockCountdownSeconds` | true, 45, 30 | Screen lock |
-| `blinkEnabled`, `blinkMinutes` / `blinkHintSeconds` | true, 5 / 2 | Blink hint |
+| `longEnabled`, `longMinutes` / `longSeconds` | true, 60 / 180 | Long break |
+| `lockEnabled`, `lockMinutes`, `lockCountdownSeconds` | false, 45, 30 | Screen lock |
+| `blinkEnabled`, `blinkMinutes` / `blinkHintSeconds` | true, 10 / 2 | Blink hint |
 | `barIcon`, `barIconAnimated` | true, true | Eye beside the countdown; it blinks with each hint and every 10 s in the last minute |
 | `headsUpSeconds` | 60 | Notice before a break, 0 = off |
 | `postponeMinutes` | 5 | What a postpone adds |
@@ -150,6 +164,7 @@ omarchy-shell amsi.omablink status | stats | panel
 omarchy-shell amsi.omablink pause | resume | toggle | skip | blink
 omarchy-shell amsi.omablink breakNow | longNow | lockNow
 omarchy-shell amsi.omablink set <key> <value>     # e.g. set workMinutes 25
+omarchy-shell amsi.omablink preset <name>         # 20-20-20, Hourly or Lock
 ```
 
 Bind any of them in `~/.config/hypr/bindings.lua`.
