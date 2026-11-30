@@ -26,8 +26,8 @@ and its daily stats in `~/.local/state/omarchy/omablink.json`.
 | Reminder | Default | Skip |
 |---|---|---|
 | Eye break, fullscreen | every 20 min, 20 s | hold `Esc` |
-| Long break, "stand up" | every 4 h, 2 min | hold `Esc` |
-| Screen lock, after a countdown | every 45 min | no |
+| Long break, "stand up" | at the first eye break after 4 h, 2 min | hold `Esc` |
+| Screen lock, after a countdown | at the first eye break after 45 min | no |
 | Blink hint, a corner card ![Blink hint](assets/blink.png) | every 5 min | goes by itself |
 
 During a break your screen drifts out of focus into fog that breathes on a
@@ -81,6 +81,9 @@ being dropped. It waits while:
 - you are typing or moving the mouse: the break waits for five quiet seconds,
   at most half a minute;
 - you are away.
+
+When a hold ends after a break waited for it, the notification comes then and
+the break one heads-up period later, at least a minute.
 
 Being away long enough counts as the break: eye breaks after `breakSeconds`,
 lock and long breaks after `longSeconds`. A suspend counts as being away.
