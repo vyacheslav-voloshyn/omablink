@@ -168,6 +168,10 @@ assert.strictEqual(Model.dueTier(Model.slotIn({ micro: 1250, long: 0, lock: 2800
 assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 1250, long: 0, lock: 2800 }, settings, 60), settings), "lock")
 assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 1250, long: 14400, lock: 0 }, settings, 300), settings), "long")
 assert.strictEqual(Model.slotIn({ micro: 10, long: 0, lock: 0 }, settings, 5000).micro, 0)
+// A long break started by hand and postponed comes back as a long break,
+// though its own clock has not reached its period.
+assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 500, long: 100, lock: 0 }, settings, 300, "long"), settings), "long")
+assert.deepStrictEqual(Model.slotIn({ micro: 500, long: 100, lock: 0 }, settings, 300, "micro"), { micro: 900, long: 100, lock: 0 })
 
 // --- statistics -------------------------------------------------------------
 

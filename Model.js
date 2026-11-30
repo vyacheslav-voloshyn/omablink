@@ -225,13 +225,18 @@ function nextTier(elapsed, settings) {
 }
 
 // A copy of `elapsed` whose next slot comes in `seconds`. Only the eye clock
-// moves, so a lock or long break that is pending stays pending.
-function slotIn(elapsed, settings, seconds) {
-  return {
+// moves, so a lock or long break that is pending stays pending. `kind`, when
+// given, is made pending too: a long break started by hand has not reached
+// its period, and postponing it must not turn it into an eye break.
+function slotIn(elapsed, settings, seconds, kind) {
+  var next = {
     micro: Math.max(0, tierPeriod("micro", settings) - seconds),
     long: elapsed.long || 0,
     lock: elapsed.lock || 0
   }
+  if (kind === "long" || kind === "lock")
+    next[kind] = Math.max(next[kind], tierPeriod(kind, settings))
+  return next
 }
 
 // A longer rest also satisfies the shorter ones: standing up for two minutes

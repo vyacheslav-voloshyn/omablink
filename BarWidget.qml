@@ -286,7 +286,7 @@ BarWidget {
   function postponeBreak() {
     if (!root.breaking || root.breakKind === "lock" || !root.overlayShown) return
     bump("postponed")
-    root.elapsed = Model.slotIn(root.elapsed, root.config, root.config.postponeSeconds)
+    root.elapsed = Model.slotIn(root.elapsed, root.config, root.config.postponeSeconds, root.breakKind)
     root.headsUpFor = ""
     root.deferReason = ""
     finishOverlay("skip")
