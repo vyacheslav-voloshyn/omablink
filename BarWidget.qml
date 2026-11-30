@@ -108,7 +108,6 @@ BarWidget {
     if (holding) return "Break waits for "
       + (holds.length > 0 ? Model.pauseReasonText(holds) : "a pause in typing")
       + " — " + next
-    if (deferReason !== "") return "Waiting: " + deferReason
     return next
   }
 
