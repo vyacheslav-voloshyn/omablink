@@ -607,9 +607,10 @@ BarWidget {
     source: Qt.resolvedUrl("Overlay.qml")
 
     onLoaded: {
+      // Kind first: a lock break takes no screen capture.
+      item.kind = root.breakKind
       item.screen = root.QsWindow && root.QsWindow.window ? root.QsWindow.window.screen : null
       item.total = Model.tierDuration(root.breakKind, root.config)
-      item.kind = root.breakKind
       item.skippable = root.breakKind !== "lock"
       item.postponeMinutes = Math.round(root.config.postponeSeconds / 60)
       item.remaining = root.breakRemaining

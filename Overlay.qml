@@ -18,6 +18,11 @@ import "Model.js" as Model
 // One value, `veil`, carries the whole scene: 0 is your sharp desktop, 1 is
 // the full break. Blur, dimming, fog and the text all read from it, so the
 // entrance and every exit stay in step.
+//
+// The lock break is the exception: its countdown asks you to save your work,
+// so until it runs out it takes no keyboard and no clicks, and leaves the
+// live desktop in view under a small card. Fog and dark close in over the
+// last few seconds only.
 PanelWindow {
   id: overlay
 
@@ -51,7 +56,7 @@ PanelWindow {
   // pretending to be the desktop.
   readonly property bool captured: shot.hasContent
   property bool useWallpaper: false
-  readonly property bool ready: captured || useWallpaper
+  readonly property bool ready: locking || captured || useWallpaper
 
   readonly property string wallpaperPath: {
     var state = Quickshell.env("XDG_STATE_HOME")
@@ -60,7 +65,7 @@ PanelWindow {
 
   Timer {
     interval: 600
-    running: overlay.shown && !overlay.captured
+    running: overlay.shown && !overlay.captured && !overlay.locking
     onTriggered: overlay.useWallpaper = true
   }
 
@@ -150,9 +155,20 @@ PanelWindow {
     NumberAnimation { duration: Style.duration(950); easing.type: Easing.Linear }
   }
 
-  // A lock break grows darker as it runs out, so the lock arrives as the end
-  // of a dusk rather than a surprise.
-  readonly property real dusk: locking ? (1 - drawnProgress) * 0.55 : 0
+  // A lock break grows darker over its last seconds, so the lock arrives as
+  // the end of a dusk rather than a surprise, while the rest of the countdown
+  // leaves the desktop readable.
+  // Read from `remaining`, not the animated line, which starts from empty
+  // and would open the break in the dark.
+  readonly property real duskSeconds: Math.min(5, total / 2)
+  property real dusk: locking && duskSeconds > 0
+    ? Math.max(0, Math.min(1, 1 - remaining / duskSeconds)) : 0
+  Behavior on dusk {
+    NumberAnimation { duration: Style.duration(950); easing.type: Easing.Linear }
+  }
+
+  // How far fog and grain cover the desktop.
+  readonly property real haze: locking ? dusk : veil
 
   // --- hold to skip ------------------------------------------------------------
 
@@ -202,16 +218,25 @@ PanelWindow {
   WlrLayershell.namespace: "omarchy-omablink"
   WlrLayershell.layer: WlrLayer.Overlay
   // Exclusive keyboard focus is what makes Esc and Space reach the overlay
-  // instead of whatever was focused when the break started.
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+  // instead of whatever was focused when the break started. It ends as the
+  // fade-out begins, so the first keys after a break reach the app. A lock
+  // break takes keys and clicks only once its countdown has run out, so a
+  // password typed on the dark screen before the lock screen maps does not
+  // land in the app underneath.
+  readonly property bool grabbing: locking ? exit === "lock" : shown
+  WlrLayershell.keyboardFocus: grabbing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
   exclusionMode: ExclusionMode.Ignore
+  // An empty input region passes every click through to the desktop.
+  mask: locking && !grabbing ? passThrough : null
+
+  Region { id: passThrough }
 
   // --- backdrop ----------------------------------------------------------------
 
   ScreencopyView {
     id: shot
     anchors.fill: parent
-    captureSource: overlay.screen
+    captureSource: overlay.locking ? null : overlay.screen
     live: false
     visible: false
   }
@@ -229,7 +254,7 @@ PanelWindow {
   MultiEffect {
     anchors.fill: parent
     source: overlay.captured ? shot : wallpaper
-    visible: overlay.captured || wallpaper.ready
+    visible: !overlay.locking && (overlay.captured || wallpaper.ready)
     opacity: overlay.captured ? 1 : overlay.veil
     autoPaddingEnabled: false
     blurEnabled: true
@@ -242,13 +267,13 @@ PanelWindow {
   Rectangle {
     anchors.fill: parent
     color: Color.background
-    opacity: overlay.veil * 0.5
+    opacity: overlay.locking ? 0 : overlay.veil * 0.5
   }
 
   Fog {
     anchors.fill: parent
-    visible: overlay.veil > 0.001
-    opacity: overlay.veil
+    visible: overlay.haze > 0.001
+    opacity: overlay.haze
     density: overlay.locking
       ? 0.45 * (1 - overlay.darkness)
       : 0.55 + 0.30 * overlay.breath
@@ -263,7 +288,7 @@ PanelWindow {
   Canvas {
     id: grain
     anchors.fill: parent
-    opacity: overlay.veil * 0.05
+    opacity: overlay.haze * 0.05
     visible: opacity > 0
     renderTarget: Canvas.Image
     onPaint: {
@@ -285,7 +310,17 @@ PanelWindow {
   Rectangle {
     anchors.fill: parent
     color: Qt.darker(Color.background, 2.2)
-    opacity: Math.max(overlay.dusk * overlay.veil, overlay.darkness)
+    opacity: Math.max(overlay.dusk * 0.8 * overlay.veil, overlay.darkness)
+  }
+
+  // Keeps the lock countdown legible over whatever the live desktop shows.
+  Rectangle {
+    anchors.fill: content
+    anchors.margins: -Style.space(28)
+    visible: overlay.locking
+    radius: Math.max(8, Style.cornerRadius * 2)
+    color: Qt.rgba(Color.background.r, Color.background.g, Color.background.b, 0.88)
+    opacity: overlay.stage(0.20, 0.60) * content.opacity
   }
 
   // Swallows clicks so a stray click during the break does not land in the
