@@ -401,10 +401,11 @@ function mergeHistory(history, day, limit) {
   return list.slice(Math.max(0, list.length - max))
 }
 
+// Rounded to the minute before splitting, so 1h 59m 30s reads "2h 00m".
 function formatDuration(seconds) {
-  var total = Math.max(0, Math.round(Number(seconds) || 0))
-  var hours = Math.floor(total / 3600)
-  var minutes = Math.round((total % 3600) / 60)
+  var total = Math.round(Math.max(0, Number(seconds) || 0) / 60)
+  var hours = Math.floor(total / 60)
+  var minutes = total % 60
   if (hours === 0) return minutes + "m"
   return hours + "h " + (minutes < 10 ? "0" : "") + minutes + "m"
 }

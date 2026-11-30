@@ -232,5 +232,8 @@ assert.strictEqual(Model.formatDuration(0), "0m")
 assert.strictEqual(Model.formatDuration(90), "2m")
 assert.strictEqual(Model.formatDuration(3600), "1h 00m")
 assert.strictEqual(Model.formatDuration(7 * 3600 + 25 * 60), "7h 25m")
+assert.strictEqual(Model.formatDuration(7140), "1h 59m")
+assert.strictEqual(Model.formatDuration(7170), "2h 00m")
+assert.strictEqual(Model.formatDuration(3570), "1h 00m")
 
 console.log("schedule + stats: ok")
