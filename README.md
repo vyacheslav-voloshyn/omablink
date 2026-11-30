@@ -37,7 +37,9 @@ your app as soon as it fades out.
 
 The lock countdown is a small card over your live desktop: clicks and keys go
 to your apps, so you can save your work. The screen darkens over the last few
-seconds, then locks.
+seconds, then locks. The lock switches the keyboard to the first `kb_layout`
+entry so the password can be typed, and switches the main keyboard back after
+the unlock (this uses `jq`).
 
 Lock and long breaks take the place of the next eye break once their time has
 passed, so breaks keep an even rhythm: with eye breaks every 30 min and a lock

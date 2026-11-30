@@ -262,13 +262,23 @@ BarWidget {
     var kind = root.breakKind
     if (kind === "lock") {
       bump("locks")
-      locker.running = false
-      // hyprlock types through whatever keyboard layout Hyprland has active,
-      // so locking while a non-Latin layout is selected leaves a password
-      // that cannot be typed. Layout 0 is the first entry of kb_layout.
-      locker.command = ["sh", "-c",
-        "hyprctl switchxkblayout all 0 >/dev/null 2>&1; exec omarchy-shell lock lock"]
-      locker.running = true
+      // The lock screen types through whatever keyboard layout Hyprland has
+      // active, so a non-Latin layout leaves a password that cannot be typed;
+      // layout 0 is the first entry of kb_layout. The main keyboard gets its
+      // layout back after the unlock. `lock lock` returns at once and the lock
+      // service publishes no signal to plugins, so the unlock is polled; an
+      // unanswered poll counts as still locked, for at most 12 hours. The
+      // script is detached, because the widget can be rebuilt during the lock.
+      // Each screen runs this, and one that reads the layout after another
+      // switched it sees 0 and stops.
+      Quickshell.execDetached(["sh", "-c",
+        "kb=$(hyprctl devices -j 2>/dev/null | jq -r '.keyboards[] | select(.main) | \"\\(.active_layout_index) \\(.name)\"' 2>/dev/null | head -n1); "
+        + "hyprctl switchxkblayout all 0 >/dev/null 2>&1; "
+        + "omarchy-shell lock lock >/dev/null; "
+        + "case $kb in ''|'0 '*) exit 0 ;; esac; "
+        + "n=0; until [ \"$(omarchy-shell lock isLocked 2>/dev/null)\" = false ]; do "
+        + "n=$((n + 1)); [ $n -gt 86400 ] && exit 0; sleep 0.5; done; "
+        + "hyprctl switchxkblayout \"${kb#* }\" \"${kb%% *}\" >/dev/null 2>&1"])
     } else {
       bump(kind === "long" ? "long" : "micro")
     }
@@ -596,7 +606,6 @@ BarWidget {
   }
 
   Process { id: notifier }
-  Process { id: locker }
   Process { id: opener }
 
   BlinkHint {
