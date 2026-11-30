@@ -281,6 +281,20 @@ function tiersRestedBy(awaySeconds, settings) {
   return rested.concat(longer)
 }
 
+// The least warning a break gets once something else moved it, such as the
+// end of a hold. A heads-up turned off still leaves a minute.
+function leadSeconds(settings) {
+  return Math.max(Number(settings.headsUpSeconds) || 0, 60)
+}
+
+// The tier a slot fires as. Every clock keeps running through the typing
+// wait and the hold retries, so a lock can come due after the heads-up named
+// an eye break; the slot keeps the named tier and the lock takes the next.
+function firingTier(due, named, settings) {
+  if (!named || !tierEnabled(named, settings)) return due
+  return TIERS.indexOf(named) > TIERS.indexOf(due) ? named : due
+}
+
 function tierDuration(kind, settings) {
   if (kind === "long") return settings.longSeconds
   if (kind === "lock") return settings.lockCountdownSeconds
@@ -418,6 +432,8 @@ if (typeof module !== "undefined") {
   module.exports.dueTier = dueTier
   module.exports.tiersResetBy = tiersResetBy
   module.exports.tiersRestedBy = tiersRestedBy
+  module.exports.leadSeconds = leadSeconds
+  module.exports.firingTier = firingTier
   module.exports.tierDuration = tierDuration
   module.exports.tierTitle = tierTitle
   module.exports.tierTip = tierTip

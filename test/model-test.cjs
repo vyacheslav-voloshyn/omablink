@@ -153,6 +153,17 @@ assert.deepStrictEqual(Model.tiersResetBy("micro"), ["micro"])
 assert.deepStrictEqual(Model.tiersResetBy("long"), ["long", "micro"])
 assert.deepStrictEqual(Model.tiersResetBy("lock"), ["lock", "long", "micro"])
 
+// The heads-up named the eye break; the lock that came due during the typing
+// wait takes the next slot instead of this one.
+assert.strictEqual(Model.firingTier("lock", "micro", settings), "micro")
+assert.strictEqual(Model.firingTier("lock", "lock", settings), "lock")
+assert.strictEqual(Model.firingTier("lock", "", settings), "lock")
+assert.strictEqual(Model.firingTier("micro", "lock", settings), "micro")
+assert.strictEqual(Model.firingTier("micro", "long", Object.assign({}, settings, { longEnabled: false })), "micro")
+
+assert.strictEqual(Model.leadSeconds({ headsUpSeconds: 90 }), 90)
+assert.strictEqual(Model.leadSeconds({ headsUpSeconds: 0 }), 60)
+
 assert.strictEqual(Model.tierDuration("micro", settings), 20)
 assert.strictEqual(Model.tierDuration("long", settings), 120)
 

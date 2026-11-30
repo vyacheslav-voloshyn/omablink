@@ -68,6 +68,10 @@ BarWidget {
   property int blinkElapsed: 0
   property bool paused: false
   property string deferReason: ""
+  // Set from the first deferral until the break happens or is credited, so a
+  // break retried every minute through a call counts and warns once.
+  property bool deferredOnce: false
+  property bool releaseWarned: false
   property int idleTicks: 0
   property real lastTickMs: 0
   property string headsUpFor: ""
@@ -164,6 +168,8 @@ BarWidget {
     root.elapsed = next
     root.headsUpFor = ""
     root.deferReason = ""
+    root.deferredOnce = false
+    root.releaseWarned = false
   }
 
   function requestBreak(kind) {
@@ -175,7 +181,8 @@ BarWidget {
     // Retry in a minute instead of dropping the break: a two-hour call
     // would otherwise cost the whole afternoon's breaks.
     root.deferReason = Model.pauseReasonText(root.holds)
-    root.bump("deferred")
+    if (!root.deferredOnce) root.bump("deferred")
+    root.deferredOnce = true
     root.elapsed = Model.slotIn(root.elapsed, root.config, 60)
     root.headsUpFor = kind
   }
@@ -222,12 +229,14 @@ BarWidget {
     if (next.join() === root.holds.join()) return
     var released = next.length === 0 && root.holds.length > 0
     root.holds = next
-    // A break that waited out the hold gets its heads-up now and follows one
-    // heads-up period later, at least a minute, instead of covering the
-    // screen within seconds.
+    // A break that waited out the hold follows one heads-up period later, at
+    // least a minute, instead of covering the screen within seconds. The
+    // heads-up goes out on the first release only: a hold that flaps would
+    // otherwise send one per drop.
     if (released && root.deferReason !== "") {
-      root.elapsed = Model.slotIn(root.elapsed, root.config, Math.max(root.config.headsUpSeconds, 60))
-      root.headsUpFor = ""
+      root.elapsed = Model.slotIn(root.elapsed, root.config, Model.leadSeconds(root.config))
+      if (!root.releaseWarned) root.headsUpFor = ""
+      root.releaseWarned = true
       root.deferReason = ""
     }
   }
@@ -235,6 +244,8 @@ BarWidget {
   function startBreak(kind) {
     var tier = kind === undefined || kind === "" ? "micro" : kind
     root.deferReason = ""
+    root.deferredOnce = false
+    root.releaseWarned = false
     root.breakKind = tier
     root.breakRemaining = Model.tierDuration(tier, root.config)
     root.breaking = true
@@ -499,7 +510,7 @@ BarWidget {
           return
         }
         root.inputWait = 0
-        root.requestBreak(due)
+        root.requestBreak(Model.firingTier(due, root.headsUpFor, root.config))
         return
       }
 
