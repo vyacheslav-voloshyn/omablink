@@ -69,6 +69,7 @@ BarWidget {
   property bool paused: false
   property string deferReason: ""
   property int idleTicks: 0
+  property real lastTickMs: 0
   property string headsUpFor: ""
   property var holds: []
   property var calendarEvents: []
@@ -154,8 +155,11 @@ BarWidget {
   // --- breaks ---------------------------------------------------------------
 
   function resetTier(kind) {
+    resetTiers(Model.tiersResetBy(kind))
+  }
+
+  function resetTiers(tiers) {
     var next = { micro: root.elapsed.micro, long: root.elapsed.long, lock: root.elapsed.lock }
-    var tiers = Model.tiersResetBy(kind)
     for (var i = 0; i < tiers.length; i++) next[tiers[i]] = 0
     root.elapsed = next
     root.headsUpFor = ""
@@ -416,6 +420,12 @@ BarWidget {
     running: true
 
     onTriggered: {
+      // The timer stops while the machine sleeps, so a tick that arrives late
+      // measures a suspend, and the suspend counts as time away.
+      var now = Date.now()
+      var gap = root.lastTickMs > 0 ? (now - root.lastTickMs) / 1000 - 1 : 0
+      root.lastTickMs = now
+
       if (root.breaking) {
         // The finale is still playing; the break itself is already over.
         if (!root.overlayShown) return
@@ -423,6 +433,8 @@ BarWidget {
         if (root.breakRemaining <= 0) root.completeBreak()
         return
       }
+
+      if (gap > 5) root.idleTicks += Math.round(gap)
 
       root.refreshHolds()
 
@@ -433,13 +445,13 @@ BarWidget {
         return
       }
 
-      // Back from an absence long enough to have rested the eyes: the break
-      // already happened away from the screen.
+      // Back from an absence: every break that fits in it already happened
+      // away from the screen.
       if (root.idleTicks > 0) {
-        var credited = Model.idleCreditsBreak(root.idleTicks, root.config.breakSeconds)
+        var rested = Model.tiersRestedBy(root.idleTicks, root.config)
         root.idleTicks = 0
-        if (credited) {
-          root.resetTier("micro")
+        if (rested.length > 0) {
+          root.resetTiers(rested)
           return
         }
       }

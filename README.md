@@ -82,10 +82,12 @@ being dropped. It waits while:
   at most half a minute;
 - you are away.
 
-Being away longer than a break counts as the break, but sitting still through
-a video or a call is watching, not away. While a hold is on, the bar dims,
-half-shuts the eye and names it in place of the countdown — `meeting`, `call`,
-`camera`, `video`, `fullscreen` or `typing`; the tooltip keeps the countdown.
+Being away long enough counts as the break: eye breaks after `breakSeconds`,
+lock and long breaks after `longSeconds`. A suspend counts as being away.
+Sitting still through a video or a call is watching, not away. While a hold
+is on, the bar dims, half-shuts the eye and names it in place of the
+countdown — `meeting`, `call`, `camera`, `video`, `fullscreen` or `typing`;
+the tooltip keeps the countdown.
 
 ### Calendar
 

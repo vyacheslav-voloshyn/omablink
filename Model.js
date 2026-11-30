@@ -42,12 +42,6 @@ function formatRemaining(seconds) {
   return rest === 0 ? hours + "h" : hours + "h " + rest + "m"
 }
 
-// A long enough absence already rested the eyes, so it counts as the break
-// instead of queueing one for the moment you sit back down.
-function idleCreditsBreak(idleSeconds, breakSeconds) {
-  return Math.round(Number(idleSeconds) || 0) >= Math.round(Number(breakSeconds) || 0)
-}
-
 // ---------------------------------------------------------------------------
 // Holds: reasons a due break waits instead of covering the screen.
 //
@@ -172,7 +166,6 @@ if (typeof module !== "undefined") {
     boolSetting: boolSetting,
     stepValue: stepValue,
     formatRemaining: formatRemaining,
-    idleCreditsBreak: idleCreditsBreak,
     calendarMeetingNow: calendarMeetingNow,
     holdReasons: holdReasons,
     isWatching: isWatching,
@@ -248,6 +241,21 @@ function tiersResetBy(kind) {
   if (kind === "lock") return ["lock", "long", "micro"]
   if (kind === "long") return ["long", "micro"]
   return ["micro"]
+}
+
+// An absence already was the break for every tier whose rest fits in it, so
+// it counts instead of queueing one for the moment you sit back down: the
+// eye break after breakSeconds, the long break and the lock after a
+// stand-up's length.
+function tiersRestedBy(awaySeconds, settings) {
+  var away = Math.round(Number(awaySeconds) || 0)
+  var rested = []
+  if (away >= settings.breakSeconds) rested.push("micro")
+  if (away >= settings.longSeconds) {
+    if (tierEnabled("long", settings)) rested.push("long")
+    if (tierEnabled("lock", settings)) rested.push("lock")
+  }
+  return rested
 }
 
 function tierDuration(kind, settings) {
@@ -385,6 +393,7 @@ if (typeof module !== "undefined") {
   module.exports.tierEnabled = tierEnabled
   module.exports.dueTier = dueTier
   module.exports.tiersResetBy = tiersResetBy
+  module.exports.tiersRestedBy = tiersRestedBy
   module.exports.tierDuration = tierDuration
   module.exports.tierTitle = tierTitle
   module.exports.tierTip = tierTip

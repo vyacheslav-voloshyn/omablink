@@ -39,10 +39,6 @@ assert.strictEqual(Model.formatRemaining(3600), "1h")
 assert.strictEqual(Model.formatRemaining(3900), "1h 5m")
 assert.strictEqual(Model.formatRemaining(-5), "0s")
 
-assert.strictEqual(Model.idleCreditsBreak(25, 20), true)
-assert.strictEqual(Model.idleCreditsBreak(20, 20), true)
-assert.strictEqual(Model.idleCreditsBreak(19, 20), false)
-
 const allHolds = {
   pauseOnFullscreen: true, pauseOnMedia: true, pauseOnMicrophone: true,
   pauseOnVideo: true, pauseOnMeeting: true, pauseOnCalendar: true,
@@ -146,6 +142,14 @@ assert.deepStrictEqual(Model.tiersResetBy("lock"), ["lock", "long", "micro"])
 
 assert.strictEqual(Model.tierDuration("micro", settings), 20)
 assert.strictEqual(Model.tierDuration("long", settings), 120)
+
+// An absence rests every enabled tier whose break fits in it: the eye break
+// after breakSeconds, the long break and the lock after a stand-up's length.
+assert.deepStrictEqual(Model.tiersRestedBy(19, settings), [])
+assert.deepStrictEqual(Model.tiersRestedBy(20, settings), ["micro"])
+assert.deepStrictEqual(Model.tiersRestedBy(119, settings), ["micro"])
+assert.deepStrictEqual(Model.tiersRestedBy(120, settings), ["micro", "long", "lock"])
+assert.deepStrictEqual(Model.tiersRestedBy(120, noLock), ["micro", "long"])
 
 // The label counts down to the next slot, and names what that slot will be.
 assert.strictEqual(Model.secondsToNext({ micro: 0, long: 0, lock: 0 }, settings), 1200)
