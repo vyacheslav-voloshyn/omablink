@@ -115,11 +115,8 @@ BarWidget {
     if (breaking) return Model.tierTitle(breakKind) + " — " + breakRemaining + "s left"
     if (paused) return "Paused until " + Model.clockTime(pausedUntil)
     if (away) return "Away — timer held"
-    var next = Model.nextLabel(Model.nextTier(elapsed, config)) + " in " + Model.formatRemaining(secondsToNext)
-    if (holding) return "Break waits for "
-      + (holds.length > 0 ? Model.pauseReasonText(holds) : "a pause in typing")
-      + " — " + next
-    return next
+    return Model.holdStatus(Model.nextLabel(Model.firingTier(Model.nextTier(elapsed, config), headsUpFor, config)),
+                            secondsToNext, holds, deferReason !== "" || inputWait > 0)
   }
 
   // --- statistics -----------------------------------------------------------

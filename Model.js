@@ -176,6 +176,16 @@ function pauseReasonText(reasons) {
   return labels.join(", ")
 }
 
+// The status line under a hold. While nothing is due, the hold only stands
+// to hold the next break, so the countdown leads; once a break is due and
+// waits, the countdown is gone and the reason is the news.
+function holdStatus(label, seconds, reasons, waiting) {
+  var held = pauseReasonText(reasons)
+  if (waiting) return label + " waiting" + (held !== "" ? ": " + held : " for a pause in typing")
+  var next = label + " in " + formatRemaining(seconds)
+  return held !== "" ? next + " — held while: " + held : next
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     clampNumber: clampNumber,
@@ -187,7 +197,8 @@ if (typeof module !== "undefined") {
     holdReasons: holdReasons,
     isWatching: isWatching,
     holdWord: holdWord,
-    pauseReasonText: pauseReasonText
+    pauseReasonText: pauseReasonText,
+    holdStatus: holdStatus
   }
 }
 

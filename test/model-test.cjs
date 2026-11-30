@@ -119,6 +119,13 @@ assert.strictEqual(Model.pauseReasonText(["meeting"]), "meeting window open")
 assert.strictEqual(Model.pauseReasonText(["fullscreen", "video"]), "fullscreen window, camera or screen share")
 assert.strictEqual(Model.pauseReasonText([]), "")
 
+// A hold with nothing due holds the next break; a due break waits.
+assert.strictEqual(Model.holdStatus("Eye break", 1560, ["fullscreen"], false),
+  "Eye break in 26m — held while: fullscreen window")
+assert.strictEqual(Model.holdStatus("Lock", 30, ["microphone"], true), "Lock waiting: call in progress")
+assert.strictEqual(Model.holdStatus("Eye break", 0, [], true), "Eye break waiting for a pause in typing")
+assert.strictEqual(Model.holdStatus("Eye break", 1560, [], false), "Eye break in 26m")
+
 console.log("model-test: ok")
 
 // --- schedule ---------------------------------------------------------------
