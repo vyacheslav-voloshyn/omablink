@@ -213,7 +213,16 @@ BarWidget {
 
   function refreshHolds() {
     var next = Model.holdReasons(collectFacts(), root.config)
-    if (next.join() !== root.holds.join()) root.holds = next
+    if (next.join() === root.holds.join()) return
+    var released = next.length === 0 && root.holds.length > 0
+    root.holds = next
+    // A break that waited out the hold gets its heads-up now and follows a
+    // full minute later, instead of covering the screen within seconds.
+    if (released && root.deferReason !== "") {
+      root.elapsed = Model.slotIn(root.elapsed, root.config, Math.max(root.config.headsUpSeconds, 60))
+      root.headsUpFor = ""
+      root.deferReason = ""
+    }
   }
 
   function startBreak(kind) {
