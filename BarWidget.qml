@@ -13,8 +13,8 @@ import "Model.js" as Model
 // slots; a lock or long break whose time has passed takes the next slot
 // (Model.js owns that arithmetic). The blink hint runs on its own clock.
 //
-// Left click opens the panel with today's numbers and every setting, right
-// click takes an eye break now, middle click pauses.
+// Left click opens the panel with today's numbers and the schedule, right
+// click takes an eye break now, middle click pauses for pauseMinutes.
 //
 // A bar surface exists per monitor, so this widget runs once per screen and
 // each instance owns the overlay for its own screen. State-changing actions

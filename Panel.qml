@@ -8,7 +8,9 @@ import "Model.js" as Model
 //
 // Omarchy stores a bar widget's `settingsForm` in the plugin metadata but
 // never renders it, so there is no host settings dialog to hook into — this
-// panel is the settings window.
+// panel is the settings window. It holds the settings people change; the
+// lengths set once (lock countdown, postpone, idle, heads-up, pause) stay in
+// shell.json and `set`.
 //
 // Laid out to stay under a screen height without scrolling: the schedule is a
 // two-column grid and the switches are single-line rows, because the stock

@@ -12,7 +12,8 @@ omarchy plugin add https://github.com/vyacheslav-voloshyn/omablink.git --enable
 ```
 
 A countdown appears in the bar ![Bar widget](assets/bar.png). **Click** it for
-stats and settings, **right-click** for a break now, **middle-click** to pause.
+stats and settings, **right-click** for a break now, **middle-click** to pause
+for an hour.
 Tested on Omarchy 4.5. Nothing to install beyond Omarchy itself: it reads
 Hyprland and PipeWire through the shell's own Quickshell services and calls
 `notify-send`, which Omarchy ships.
@@ -28,7 +29,7 @@ and its daily stats in `~/.local/state/omarchy/omablink.json`.
 | Eye break, fullscreen | every 20 min, 20 s | hold `Esc` |
 | Long break, "stand up" | at the first eye break after 4 h, 2 min | hold `Esc` |
 | Screen lock, after a countdown | at the first eye break after 45 min | no |
-| Blink hint, a corner card ![Blink hint](assets/blink.png) | every 5 min | goes by itself |
+| Blink hint, a corner card ![Blink hint](assets/blink.png) | every 5 min, not during a hold | goes by itself |
 
 During a break your screen drifts out of focus into fog that breathes on a
 six-second cycle, with a tip on what to do; when it ends, the fog clears and
@@ -47,12 +48,22 @@ every 45 min, the lock comes at 60 min, 120 min, and so on.
 
 Hold `Space` to postpone a break by 5 min. A notification comes a minute
 before each break and names it. A long break also resets the eye timer; a
-lock resets every timer.
+lock resets every timer. The blink hint's clock starts over after each break.
+
+A pause lasts `pauseMinutes` (an hour) and ends by itself; resume earlier with
+another middle-click. The bar says `paused` and the tooltip says when it ends.
+
+Changing a setting never starts a break at once. If the change brings the
+next break closer than the heads-up time (at least a minute), the break moves
+out to that and gets its heads-up.
 
 ## Settings
 
-Everything is in the panel. It writes to the widget's entry in
-`~/.config/omarchy/shell.json`, which you can also edit by hand.
+The panel has the schedule and the switches. The lengths you set once (lock
+countdown, postpone, idle, heads-up, pause, blink hint length) and the meeting
+pattern and calendar file are set in the widget's entry in
+`~/.config/omarchy/shell.json`, or with `set` (see Command line). The panel
+writes to the same entry.
 
 ![Settings panel](assets/panel.png)
 
@@ -69,6 +80,7 @@ Everything is in the panel. It writes to the widget's entry in
 | `headsUpSeconds` | 60 | Notice before a break, 0 = off |
 | `postponeMinutes` | 5 | What a postpone adds |
 | `idleMinutes` | 3 | Away time that stops the timers |
+| `pauseMinutes` | 60 | How long a pause lasts, 5 to 480 |
 | `pauseOnFullscreen`, `pauseOnMedia`, `pauseOnMicrophone`, `pauseOnVideo`, `pauseOnMeeting`, `pauseOnCalendar`, `pauseOnIdle` | true | Hold conditions, see below |
 | `meetingPattern` | Meet, Zoom, Teams, Webex, Jitsi, huddle | Regex over window titles and classes |
 | `calendarFile` | `~/.cache/omarchy-google-calendar/events.json` | Calendar events to hold for, see below |
@@ -91,14 +103,24 @@ being dropped. It waits while:
 - you are away.
 
 When a hold ends after a break waited for it, the notification comes then and
-the break one heads-up period later, at least a minute.
+the break one heads-up period later, at least a minute. A hold that comes and
+goes sends that notification once per break.
 
-Being away long enough counts as the break: eye breaks after `breakSeconds`,
-lock and long breaks after `longSeconds`. A suspend counts as being away.
-Sitting still through a video or a call is watching, not away. While a hold
-is on, the bar dims, half-shuts the eye and names it in place of the
-countdown — `meeting`, `call`, `camera`, `video`, `fullscreen` or `typing`;
-the tooltip keeps the countdown.
+While a hold is on, the bar dims, half-shuts the eye and names it in place of
+the countdown — `meeting`, `call`, `camera`, `video`, `fullscreen` or
+`typing`. The tooltip keeps the countdown and says what will hold the break
+("Eye break in 26m — held while: fullscreen window"); once the break is due
+and waits, it says so ("Eye break waiting: call in progress").
+
+## Back from away
+
+An absence can be the break: eye breaks after `breakSeconds`, lock and long
+breaks after `longSeconds`. Sitting still while reading looks the same as
+being away, so when you come back a card in the corner asks **Did you rest?**
+**Rested** counts the absence as the breaks it fits, **Not rested** keeps the
+timers where they were, and no answer within 10 s counts as rested. The
+timers wait while the card is up. A suspend counts as rested without asking.
+Sitting still through a video or a call is watching, not away.
 
 ### Calendar
 
