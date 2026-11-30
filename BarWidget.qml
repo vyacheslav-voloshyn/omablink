@@ -41,6 +41,7 @@ BarWidget {
     headsUpSeconds: Model.clampNumber(setting("headsUpSeconds", 60), 60, 0, 600),
     postponeSeconds: Model.clampNumber(setting("postponeMinutes", 5), 5, 1, 60) * 60,
     idleSeconds: Model.clampNumber(setting("idleMinutes", 3), 3, 1, 60) * 60,
+    pauseSeconds: Model.clampNumber(setting("pauseMinutes", 60), 60, 5, 480) * 60,
     pauseOnFullscreen: Model.boolSetting(setting("pauseOnFullscreen", true), true),
     pauseOnMicrophone: Model.boolSetting(setting("pauseOnMicrophone", true), true),
     pauseOnVideo: Model.boolSetting(setting("pauseOnVideo", true), true),
@@ -66,7 +67,10 @@ BarWidget {
 
   property var elapsed: ({ micro: 0, long: 0, lock: 0 })
   property int blinkElapsed: 0
-  property bool paused: false
+  // Epoch ms the pause ends at, 0 while not paused. A pause forgotten after
+  // a meeting would otherwise switch the breaks off for the rest of the day.
+  property real pausedUntil: 0
+  readonly property bool paused: pausedUntil > 0
   property string deferReason: ""
   // Set from the first deferral until the break happens or is credited, so a
   // break retried every minute through a call counts and warns once.
@@ -103,12 +107,13 @@ BarWidget {
 
   readonly property string displayText: breaking
     ? String(breakRemaining) + "s"
+    : paused && !vertical ? "paused"
     : holding && !vertical ? holdWord
     : Model.formatRemaining(secondsToNext)
 
   readonly property string statusText: {
     if (breaking) return Model.tierTitle(breakKind) + " — " + breakRemaining + "s left"
-    if (paused) return "Paused"
+    if (paused) return "Paused until " + Model.clockTime(pausedUntil)
     if (away) return "Away — timer held"
     var next = Model.nextLabel(Model.nextTier(elapsed, config)) + " in " + Model.formatRemaining(secondsToNext)
     if (holding) return "Break waits for "
@@ -333,9 +338,19 @@ BarWidget {
     finishOverlay("skip")
   }
 
-  function togglePause() {
-    root.paused = !root.paused
+  function pauseTimers() {
+    root.pausedUntil = Date.now() + root.config.pauseSeconds * 1000
     root.headsUpFor = ""
+  }
+
+  function resumeTimers() {
+    root.pausedUntil = 0
+    root.headsUpFor = ""
+  }
+
+  function togglePause() {
+    if (root.paused) resumeTimers()
+    else pauseTimers()
   }
 
   function notify(summary, body) {
@@ -478,6 +493,7 @@ BarWidget {
 
       root.refreshHolds()
 
+      if (root.paused && Date.now() >= root.pausedUntil) root.resumeTimers()
       if (root.paused) return
 
       if (root.away) {
@@ -746,8 +762,8 @@ BarWidget {
       root.persistSetting(String(key), coerced)
       return "ok"
     }
-    function pause(): void { root.paused = true }
-    function resume(): void { root.paused = false; root.headsUpFor = "" }
+    function pause(): void { root.broadcast("pauseTimers") }
+    function resume(): void { root.broadcast("resumeTimers") }
     function toggle(): void { root.broadcast("togglePause") }
     function breakNow(): void { root.broadcast("startBreak") }
     function longNow(): void { root.broadcast("startLongBreak") }
@@ -784,7 +800,7 @@ BarWidget {
     text: root.displayText
     // The tooltip carries the click hint too: the panel is the only way into
     // the settings, and a bare countdown gives no reason to click it.
-    tooltipText: root.statusText + "  ·  click: stats and settings, middle: pause"
+    tooltipText: root.statusText + "  ·  click: stats and settings, middle: " + (root.paused ? "resume" : "pause")
     dimmed: root.paused || root.away || root.holding
     active: root.breaking
     horizontalMargin: 8.75

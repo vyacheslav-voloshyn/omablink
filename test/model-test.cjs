@@ -276,4 +276,7 @@ assert.strictEqual(Model.formatDuration(7140), "1h 59m")
 assert.strictEqual(Model.formatDuration(7170), "2h 00m")
 assert.strictEqual(Model.formatDuration(3570), "1h 00m")
 
+assert.strictEqual(Model.clockTime(new Date(2026, 10, 30, 14, 5).getTime()), "14:05")
+assert.strictEqual(Model.clockTime(new Date(2026, 10, 30, 9, 30).getTime()), "09:30")
+
 console.log("schedule + stats: ok")

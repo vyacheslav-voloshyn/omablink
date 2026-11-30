@@ -28,6 +28,7 @@ Panel {
   property var day: Model.emptyDay("")
   property string statusText: ""
   property bool paused: false
+  readonly property int pauseSeconds: Model.clampNumber(setting("pauseMinutes", 60), 60, 5, 480) * 60
 
   signal settingChanged(string key, var value)
   signal actionRequested(string action)
@@ -376,7 +377,7 @@ Panel {
           model: [
             { action: "breakNow", label: "Eye break" },
             { action: "longNow", label: "Long break" },
-            { action: "togglePause", label: root.paused ? "Resume" : "Pause" }
+            { action: "togglePause", label: root.paused ? "Resume" : "Pause " + Model.formatRemaining(root.pauseSeconds) }
           ]
 
           Button {

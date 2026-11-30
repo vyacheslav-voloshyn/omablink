@@ -437,6 +437,14 @@ function formatDuration(seconds) {
   return hours + "h " + (minutes < 10 ? "0" : "") + minutes + "m"
 }
 
+// "14:05" in local time, for "paused until".
+function clockTime(epochMs) {
+  var d = new Date(epochMs)
+  var h = d.getHours()
+  var m = d.getMinutes()
+  return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m
+}
+
 if (typeof module !== "undefined") {
   module.exports.TIERS = TIERS
   module.exports.tierPeriod = tierPeriod
@@ -460,4 +468,5 @@ if (typeof module !== "undefined") {
   module.exports.bumpDay = bumpDay
   module.exports.mergeHistory = mergeHistory
   module.exports.formatDuration = formatDuration
+  module.exports.clockTime = clockTime
 }
