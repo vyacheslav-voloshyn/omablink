@@ -657,6 +657,18 @@ BarWidget {
     objects: root.config.pauseOnMicrophone || root.config.pauseOnVideo ? Pipewire.linkGroups.values : []
   }
 
+  // A push-to-talk press can start and end between two ticks. A capture
+  // link turning active is what starts the microphone's tail, so each link
+  // change refreshes the holds at once.
+  Instantiator {
+    model: root.config.pauseOnMicrophone || root.config.pauseOnVideo ? Pipewire.linkGroups.values : []
+    delegate: Connections {
+      required property var modelData
+      target: modelData
+      function onStateChanged() { Qt.callLater(root.refreshHolds) }
+    }
+  }
+
   FileView {
     id: calendarFile
     path: root.config.pauseOnCalendar ? root.config.calendarFile : ""
