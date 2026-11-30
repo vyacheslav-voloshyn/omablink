@@ -316,11 +316,18 @@ function leadSeconds(settings) {
 // A settings change must not bring a break on at once. When the next slot
 // moved or changed tier and now comes sooner than the lead, it is put one
 // lead away. `warn` says a heads-up already sent no longer fits the slot.
+//
+// A tier switched on starts its clock from zero. Its clock kept running while
+// it was off, so after a long day a one-click preset would otherwise bring a
+// lock, which cannot be skipped, a minute after the click.
 function settleSchedule(elapsed, before, after) {
-  var wasIn = secondsToNext(elapsed, before)
-  var nowIn = secondsToNext(elapsed, after)
-  var changed = nowIn !== wasIn || nextTier(elapsed, before) !== nextTier(elapsed, after)
   var next = { micro: elapsed.micro || 0, long: elapsed.long || 0, lock: elapsed.lock || 0 }
+  var tiers = ["long", "lock"]
+  for (var i = 0; i < tiers.length; i++)
+    if (!tierEnabled(tiers[i], before) && tierEnabled(tiers[i], after)) next[tiers[i]] = 0
+  var wasIn = secondsToNext(elapsed, before)
+  var nowIn = secondsToNext(next, after)
+  var changed = nowIn !== wasIn || nextTier(elapsed, before) !== nextTier(next, after)
   if (changed && nowIn < leadSeconds(after)) next = slotIn(next, after, leadSeconds(after))
   return { elapsed: next, warn: changed }
 }

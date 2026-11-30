@@ -174,14 +174,20 @@ assert.strictEqual(Model.leadSeconds({ headsUpSeconds: 0 }), 60)
 // A settings change never brings a break on sooner than the heads-up.
 const withHeadsUp = Object.assign({}, settings, { headsUpSeconds: 60 })
 const settle = (elapsed, change) => Model.settleSchedule(elapsed, withHeadsUp, Object.assign({}, withHeadsUp, change))
-// Re-enabling the lock past its period, a minute before an eye slot: the slot
-// becomes the lock, so it moves a full heads-up away and warns again.
+// Switching the lock on after it was off for hours: its clock starts from
+// zero, so the next slot stays an eye break instead of a lock a minute away.
 const relock = Model.settleSchedule({ micro: 1170, long: 0, lock: 5000 }, noLock, withHeadsUp)
-assert.deepStrictEqual(relock, { elapsed: { micro: 1140, long: 0, lock: 5000 }, warn: true })
-assert.strictEqual(Model.nextTier(relock.elapsed, withHeadsUp), "lock")
-// The same with the slot far off: nothing moves, the heads-up will name the lock.
+assert.deepStrictEqual(relock, { elapsed: { micro: 1170, long: 0, lock: 0 }, warn: false })
+assert.strictEqual(Model.nextTier(relock.elapsed, withHeadsUp), "micro")
 assert.deepStrictEqual(Model.settleSchedule({ micro: 100, long: 0, lock: 5000 }, noLock, withHeadsUp),
-  { elapsed: { micro: 100, long: 0, lock: 5000 }, warn: true })
+  { elapsed: { micro: 100, long: 0, lock: 0 }, warn: false })
+// The same for a preset that turns the stand-up on after a long day.
+const hourly = Object.assign({}, Model.PRESETS[1].settings, { headsUpSeconds: 60 })
+const eyesOnly = Object.assign({}, Model.PRESETS[0].settings, { headsUpSeconds: 60 })
+assert.strictEqual(Model.settleSchedule({ micro: 1170, long: 28800, lock: 28800 }, eyesOnly, hourly).elapsed.long, 0)
+// A tier that stays on keeps its clock.
+assert.strictEqual(Model.settleSchedule({ micro: 100, long: 0, lock: 900 }, withHeadsUp,
+  Object.assign({}, withHeadsUp, { lockMinutes: 50 })).elapsed.lock, 900)
 // Stepping the interval below the time already elapsed.
 assert.deepStrictEqual(settle({ micro: 1000, long: 10, lock: 1000 }, { workMinutes: 15 }),
   { elapsed: { micro: 840, long: 10, lock: 1000 }, warn: true })

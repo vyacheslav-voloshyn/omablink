@@ -55,7 +55,8 @@ another middle-click. The bar says `paused` and the tooltip says when it ends.
 
 Changing a setting never starts a break at once. If the change brings the
 next break closer than the heads-up time (at least a minute), the break moves
-out to that and gets its heads-up.
+out to that and gets its heads-up. A stand-up or lock you switch on, by hand or
+with a preset, counts from that moment.
 
 ## Settings
 
