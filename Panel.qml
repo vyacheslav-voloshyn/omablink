@@ -33,15 +33,13 @@ Panel {
   readonly property int pauseSeconds: Model.clampNumber(setting("pauseMinutes", 60), 60, 5, 480) * 60
 
   signal settingChanged(string key, var value)
+  signal presetRequested(string name)
   signal actionRequested(string action)
 
-  // Defaults live here as well as in the widget so a row still shows the real
-  // default when shell.json has no value for it — falling back to the field's
-  // minimum would silently misreport the schedule.
-  readonly property var defaults: ({
-    workMinutes: 20, breakSeconds: 20, longMinutes: 240, longSeconds: 120,
-    lockMinutes: 45, blinkMinutes: 5
-  })
+  // The widget's own fallbacks, so a key shell.json never stored shows the
+  // value the timers actually use.
+  readonly property var defaults: Model.DEFAULTS
+  readonly property string preset: Model.matchPreset(root.settings)
 
   // The popup's text colour, not the bar's: `barForeground` is the colour of
   // text on the bar itself, which on a light bar is dark — and the popup
@@ -196,9 +194,30 @@ Panel {
 
       PanelSectionHeader {
         width: parent.width
-        text: "SCHEDULE"
+        text: root.preset === "" ? "SCHEDULE · CUSTOM" : "SCHEDULE"
         foreground: root.foreground
         fontFamily: root.fontFamily
+      }
+
+      Row {
+        id: presetRow
+        width: parent.width
+        spacing: Style.spacing.sm
+
+        Repeater {
+          model: Model.PRESETS
+
+          Button {
+            required property var modelData
+            width: (presetRow.width - presetRow.spacing * (Model.PRESETS.length - 1)) / Model.PRESETS.length
+            text: modelData.name
+            bordered: true
+            selected: root.preset === modelData.name
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            onClicked: root.presetRequested(modelData.name)
+          }
+        }
       }
 
       Grid {
@@ -327,7 +346,8 @@ Panel {
           Rectangle {
             id: switchRow
             required property var modelData
-            readonly property bool on: Model.boolSetting(root.setting(modelData.key, true), true)
+            readonly property bool fallback: typeof root.defaults[modelData.key] === "boolean" ? root.defaults[modelData.key] : true
+            readonly property bool on: Model.boolSetting(root.setting(modelData.key, fallback), fallback)
 
             width: layout.width
             height: Style.spacing.controlHeight + Style.space(4)

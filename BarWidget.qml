@@ -27,17 +27,17 @@ BarWidget {
   // --- settings -------------------------------------------------------------
 
   readonly property var config: ({
-    workMinutes: Model.clampNumber(setting("workMinutes", 20), 20, 1, 180),
-    breakSeconds: Model.clampNumber(setting("breakSeconds", 20), 20, 5, 300),
-    longMinutes: Model.clampNumber(setting("longMinutes", 240), 240, 15, 600),
-    longSeconds: Model.clampNumber(setting("longSeconds", 120), 120, 30, 900),
-    longEnabled: Model.boolSetting(setting("longEnabled", true), true),
-    lockMinutes: Model.clampNumber(setting("lockMinutes", 45), 45, 10, 600),
+    workMinutes: Model.clampNumber(setting("workMinutes", Model.DEFAULTS.workMinutes), Model.DEFAULTS.workMinutes, 1, 180),
+    breakSeconds: Model.clampNumber(setting("breakSeconds", Model.DEFAULTS.breakSeconds), Model.DEFAULTS.breakSeconds, 5, 300),
+    longMinutes: Model.clampNumber(setting("longMinutes", Model.DEFAULTS.longMinutes), Model.DEFAULTS.longMinutes, 15, 600),
+    longSeconds: Model.clampNumber(setting("longSeconds", Model.DEFAULTS.longSeconds), Model.DEFAULTS.longSeconds, 30, 900),
+    longEnabled: Model.boolSetting(setting("longEnabled", Model.DEFAULTS.longEnabled), Model.DEFAULTS.longEnabled),
+    lockMinutes: Model.clampNumber(setting("lockMinutes", Model.DEFAULTS.lockMinutes), Model.DEFAULTS.lockMinutes, 10, 600),
     lockCountdownSeconds: Model.clampNumber(setting("lockCountdownSeconds", 30), 30, 5, 300),
-    lockEnabled: Model.boolSetting(setting("lockEnabled", true), true),
-    blinkMinutes: Model.clampNumber(setting("blinkMinutes", 5), 5, 1, 120),
+    lockEnabled: Model.boolSetting(setting("lockEnabled", Model.DEFAULTS.lockEnabled), Model.DEFAULTS.lockEnabled),
+    blinkMinutes: Model.clampNumber(setting("blinkMinutes", Model.DEFAULTS.blinkMinutes), Model.DEFAULTS.blinkMinutes, 1, 120),
     blinkSeconds: Model.clampNumber(setting("blinkHintSeconds", 2), 2, 1, 10),
-    blinkEnabled: Model.boolSetting(setting("blinkEnabled", true), true),
+    blinkEnabled: Model.boolSetting(setting("blinkEnabled", Model.DEFAULTS.blinkEnabled), Model.DEFAULTS.blinkEnabled),
     headsUpSeconds: Model.clampNumber(setting("headsUpSeconds", 60), 60, 0, 600),
     postponeSeconds: Model.clampNumber(setting("postponeMinutes", 5), 5, 1, 60) * 60,
     idleSeconds: Model.clampNumber(setting("idleMinutes", 3), 3, 1, 60) * 60,
@@ -379,13 +379,28 @@ BarWidget {
   }
 
   function persistSetting(key, value) {
+    var values = {}
+    values[key] = value
+    root.persistSettings(values)
+  }
+
+  // One shell.json write for several keys, so a preset changes `config` once
+  // and settleConfig sees the whole new schedule rather than each step of it.
+  function persistSettings(values) {
     var entry = { id: root.moduleName }
     for (var existing in root.settings) if (existing !== "id") entry[existing] = root.settings[existing]
-    entry[key] = value
+    for (var key in values) entry[key] = values[key]
 
     root.settings = entry
     if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
       root.bar.shell.updateEntryInline(root.moduleName, entry)
+  }
+
+  function applyPreset(name) {
+    var preset = Model.presetNamed(name)
+    if (!preset) return false
+    root.persistSettings(preset.settings)
+    return true
   }
 
   // The bar routes popups through the widget root, not through the panel:
@@ -761,6 +776,7 @@ BarWidget {
       root.injectPanel()
       Qt.callLater(root.injectPanel)
       item.settingChanged.connect(function (key, value) { root.persistSetting(key, value) })
+      item.presetRequested.connect(function (name) { root.applyPreset(name) })
       item.actionRequested.connect(function (action) {
         if (action === "breakNow") root.broadcast("startBreak")
         else if (action === "longNow") root.startLongBreak()
@@ -818,6 +834,10 @@ BarWidget {
         : text
       root.persistSetting(String(key), coerced)
       return "ok"
+    }
+    function preset(name: string): string {
+      return root.applyPreset(name) ? "ok"
+        : "unknown preset, use one of: " + Model.PRESETS.map(function (p) { return p.name }).join(", ")
     }
     function pause(): void { root.broadcast("pauseTimers") }
     function resume(): void { root.broadcast("resumeTimers") }
