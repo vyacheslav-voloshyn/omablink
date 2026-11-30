@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "amsi.omablink",
   "name": "Omablink",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": "vyacheslav-voloshyn",
   "description": "Eye breaks that wait for you: they hold during calls, meetings, typing and dictation, then keep an even rhythm. 20-20-20 eye rest, hourly stand-up, optional screen lock, blink hints, one-click presets, daily stats.",
   "kinds": [
