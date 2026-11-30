@@ -184,15 +184,17 @@ if (typeof module !== "undefined") {
 // ---------------------------------------------------------------------------
 // Multi-tier schedule.
 //
-// Four independent clocks run at once: the 20-second eye break, a longer
-// stand-up break, a screen lock, and the blink hint. They are kept as
-// "seconds since this tier last completed" rather than as one wall clock, so
-// a skipped or deferred break only shifts its own tier.
+// Each tier keeps "seconds since it last completed": the 20-second eye break,
+// a longer stand-up break and a screen lock. Breaks only come at eye-break
+// slots, every workMinutes; a lock or long break whose own period has passed
+// is pending and takes the place of the next eye break. Tiers that do not
+// divide each other would otherwise land minutes apart. The blink hint runs
+// on its own clock in the widget.
 // ---------------------------------------------------------------------------
 
-// Strongest first: a lock that comes due while a micro break is also due
-// wins, because the lock covers the eye rest anyway. Order matters and is the
-// whole point of this list.
+// Strongest first: when several tiers are pending at a slot, the lock wins,
+// because it covers the eye rest anyway. Order matters and is the whole point
+// of this list.
 var TIERS = ["lock", "long", "micro"]
 
 function tierPeriod(kind, settings) {
@@ -207,14 +209,36 @@ function tierEnabled(kind, settings) {
   return true
 }
 
-// Which break is due, given seconds elapsed per tier. "" means none.
+// Which break is due, given seconds elapsed per tier. "" means none: the eye
+// slot has not come yet, whatever the other tiers say.
 function dueTier(elapsed, settings) {
+  if ((elapsed.micro || 0) < tierPeriod("micro", settings)) return ""
   for (var i = 0; i < TIERS.length; i++) {
     var kind = TIERS[i]
     if (!tierEnabled(kind, settings)) continue
     if ((elapsed[kind] || 0) >= tierPeriod(kind, settings)) return kind
   }
-  return ""
+  return "micro"
+}
+
+// What the next slot will be, judged by every clock as it will stand then.
+function nextTier(elapsed, settings) {
+  var ahead = secondsToNext(elapsed, settings)
+  return dueTier({
+    micro: (elapsed.micro || 0) + ahead,
+    long: (elapsed.long || 0) + ahead,
+    lock: (elapsed.lock || 0) + ahead
+  }, settings) || "micro"
+}
+
+// A copy of `elapsed` whose next slot comes in `seconds`. Only the eye clock
+// moves, so a lock or long break that is pending stays pending.
+function slotIn(elapsed, settings, seconds) {
+  return {
+    micro: Math.max(0, tierPeriod("micro", settings) - seconds),
+    long: elapsed.long || 0,
+    lock: elapsed.lock || 0
+  }
 }
 
 // A longer rest also satisfies the shorter ones: standing up for two minutes
@@ -265,6 +289,17 @@ function tierTitle(kind) {
   return TIER_TITLES[kind] || TIER_TITLES.micro
 }
 
+// Names for the coming slot in the bar tooltip and the panel header.
+var NEXT_LABELS = {
+  micro: "Eye break",
+  long: "Long break",
+  lock: "Lock"
+}
+
+function nextLabel(kind) {
+  return NEXT_LABELS[kind] || NEXT_LABELS.micro
+}
+
 // The tip shown `elapsed` seconds into a break, changing every `period`
 // seconds and wrapping round, so a long break cycles rather than running out.
 function tierTip(kind, elapsed, period) {
@@ -274,16 +309,9 @@ function tierTip(kind, elapsed, period) {
   return tips[index]
 }
 
-// Seconds until the next break of any enabled tier, for the bar label.
+// Seconds until the next slot, for the bar label.
 function secondsToNext(elapsed, settings) {
-  var best = -1
-  for (var i = 0; i < TIERS.length; i++) {
-    var kind = TIERS[i]
-    if (!tierEnabled(kind, settings)) continue
-    var left = Math.max(0, tierPeriod(kind, settings) - (elapsed[kind] || 0))
-    if (best < 0 || left < best) best = left
-  }
-  return best < 0 ? 0 : best
+  return Math.max(0, tierPeriod("micro", settings) - (elapsed.micro || 0))
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +388,10 @@ if (typeof module !== "undefined") {
   module.exports.tierDuration = tierDuration
   module.exports.tierTitle = tierTitle
   module.exports.tierTip = tierTip
+  module.exports.nextLabel = nextLabel
   module.exports.secondsToNext = secondsToNext
+  module.exports.nextTier = nextTier
+  module.exports.slotIn = slotIn
   module.exports.dayKey = dayKey
   module.exports.emptyDay = emptyDay
   module.exports.normalizeDay = normalizeDay

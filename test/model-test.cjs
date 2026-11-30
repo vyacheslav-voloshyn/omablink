@@ -123,14 +123,22 @@ const settings = {
 assert.strictEqual(Model.dueTier({ micro: 0, long: 0, lock: 0 }, settings), "")
 assert.strictEqual(Model.dueTier({ micro: 1200, long: 0, lock: 0 }, settings), "micro")
 
-// The strongest due tier wins: a lock that comes due at the same moment as an
-// eye break replaces it rather than queueing behind it.
+// Breaks only come at eye-break slots. A lock or long break whose time has
+// passed waits for the next slot and takes its place, strongest first.
+assert.strictEqual(Model.dueTier({ micro: 1199, long: 0, lock: 2700 }, settings), "")
 assert.strictEqual(Model.dueTier({ micro: 1200, long: 0, lock: 2700 }, settings), "lock")
+assert.strictEqual(Model.dueTier({ micro: 1200, long: 14400, lock: 2700 }, settings), "lock")
 assert.strictEqual(Model.dueTier({ micro: 1200, long: 14400, lock: 0 }, settings), "long")
 
 // A disabled tier never comes due, however long it has been.
 const noLock = Object.assign({}, settings, { lockEnabled: false })
 assert.strictEqual(Model.dueTier({ micro: 0, long: 0, lock: 99999 }, noLock), "")
+assert.strictEqual(Model.dueTier({ micro: 1200, long: 0, lock: 99999 }, noLock), "micro")
+
+// A lock shorter than the eye period still waits for the slot.
+const shortLock = Object.assign({}, settings, { lockMinutes: 10 })
+assert.strictEqual(Model.dueTier({ micro: 600, long: 0, lock: 600 }, shortLock), "")
+assert.strictEqual(Model.dueTier({ micro: 1200, long: 0, lock: 1200 }, shortLock), "lock")
 
 assert.deepStrictEqual(Model.tiersResetBy("micro"), ["micro"])
 assert.deepStrictEqual(Model.tiersResetBy("long"), ["long", "micro"])
@@ -139,10 +147,23 @@ assert.deepStrictEqual(Model.tiersResetBy("lock"), ["lock", "long", "micro"])
 assert.strictEqual(Model.tierDuration("micro", settings), 20)
 assert.strictEqual(Model.tierDuration("long", settings), 120)
 
-// The label counts down to whichever tier arrives first.
+// The label counts down to the next slot, and names what that slot will be.
 assert.strictEqual(Model.secondsToNext({ micro: 0, long: 0, lock: 0 }, settings), 1200)
-assert.strictEqual(Model.secondsToNext({ micro: 1190, long: 0, lock: 2695 }, settings), 5)
+assert.strictEqual(Model.secondsToNext({ micro: 1190, long: 0, lock: 2695 }, settings), 10)
 assert.strictEqual(Model.secondsToNext({ micro: 9999, long: 0, lock: 0 }, settings), 0)
+assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 0 }, settings), "micro")
+assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 1500 }, settings), "lock")
+assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 1499 }, settings), "micro")
+assert.strictEqual(Model.nextLabel("micro"), "Eye break")
+assert.strictEqual(Model.nextLabel("long"), "Long break")
+assert.strictEqual(Model.nextLabel("lock"), "Lock")
+
+// Deferring or postponing moves the slot and leaves a pending lock pending.
+assert.deepStrictEqual(Model.slotIn({ micro: 1250, long: 5, lock: 2800 }, settings, 60), { micro: 1140, long: 5, lock: 2800 })
+assert.strictEqual(Model.dueTier(Model.slotIn({ micro: 1250, long: 0, lock: 2800 }, settings, 60), settings), "")
+assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 1250, long: 0, lock: 2800 }, settings, 60), settings), "lock")
+assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 1250, long: 14400, lock: 0 }, settings, 300), settings), "long")
+assert.strictEqual(Model.slotIn({ micro: 10, long: 0, lock: 0 }, settings, 5000).micro, 0)
 
 // --- statistics -------------------------------------------------------------
 

@@ -8,10 +8,10 @@ import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 
-// Eye-rest and stand-up breaks, on four independent clocks: the 20-second eye
-// break, a longer stand-up break, a screen lock, and the blink hint. Each
-// tier tracks its own elapsed seconds, so skipping or deferring one does not
-// shift the others (Model.js owns that arithmetic).
+// Eye-rest and stand-up breaks: the 20-second eye break, a longer stand-up
+// break, a screen lock, and the blink hint. Breaks come only at eye-break
+// slots; a lock or long break whose time has passed takes the next slot
+// (Model.js owns that arithmetic). The blink hint runs on its own clock.
 //
 // Left click opens the panel with today's numbers and every setting, right
 // click takes an eye break now, middle click pauses.
@@ -103,11 +103,12 @@ BarWidget {
     if (breaking) return Model.tierTitle(breakKind) + " — " + breakRemaining + "s left"
     if (paused) return "Paused"
     if (away) return "Away — timer held"
+    var next = Model.nextLabel(Model.nextTier(elapsed, config)) + " in " + Model.formatRemaining(secondsToNext)
     if (holding) return "Break waits for "
       + (holds.length > 0 ? Model.pauseReasonText(holds) : "a pause in typing")
-      + " — next due in " + Model.formatRemaining(secondsToNext)
+      + " — " + next
     if (deferReason !== "") return "Waiting: " + deferReason
-    return "Next break in " + Model.formatRemaining(secondsToNext)
+    return next
   }
 
   // --- statistics -----------------------------------------------------------
@@ -171,9 +172,7 @@ BarWidget {
     // would otherwise cost the whole afternoon's breaks.
     root.deferReason = Model.pauseReasonText(root.holds)
     root.bump("deferred")
-    var next = { micro: root.elapsed.micro, long: root.elapsed.long, lock: root.elapsed.lock }
-    next[kind] = Math.max(0, Model.tierPeriod(kind, root.config) - 60)
-    root.elapsed = next
+    root.elapsed = Model.slotIn(root.elapsed, root.config, 60)
     root.headsUpFor = kind
   }
 
@@ -274,9 +273,7 @@ BarWidget {
   function postponeBreak() {
     if (!root.breaking || root.breakKind === "lock" || !root.overlayShown) return
     bump("postponed")
-    var next = { micro: root.elapsed.micro, long: root.elapsed.long, lock: root.elapsed.lock }
-    next[root.breakKind] = Math.max(0, Model.tierPeriod(root.breakKind, root.config) - root.config.postponeSeconds)
-    root.elapsed = next
+    root.elapsed = Model.slotIn(root.elapsed, root.config, root.config.postponeSeconds)
     root.headsUpFor = ""
     root.deferReason = ""
     finishOverlay("skip")
@@ -473,13 +470,10 @@ BarWidget {
         return
       }
 
-      // One heads-up per cycle, named after the tier it belongs to so a
+      // One heads-up per cycle, named after the tier the slot will be so a
       // postponed break earns a fresh warning.
-      var next = Model.dueTier({
-        micro: root.elapsed.micro + root.config.headsUpSeconds,
-        long: root.elapsed.long + root.config.headsUpSeconds,
-        lock: root.elapsed.lock + root.config.headsUpSeconds
-      }, root.config)
+      var next = root.secondsToNext <= root.config.headsUpSeconds
+        ? Model.nextTier(root.elapsed, root.config) : ""
 
       // Nothing to wrap up while a hold is on; the deferral speaks for itself.
       if (root.config.headsUpSeconds > 0 && next !== "" && root.headsUpFor !== next

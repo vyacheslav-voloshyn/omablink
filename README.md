@@ -34,8 +34,13 @@ During a break your screen drifts out of focus into fog that breathes on a
 six-second cycle, with a tip on what to do; when it ends, the fog clears and
 the screen comes back sharp. A lock break darkens instead, like dusk.
 
+Lock and long breaks take the place of the next eye break once their time has
+passed, so breaks keep an even rhythm: with eye breaks every 30 min and a lock
+every 45 min, the lock comes at 60 min, 120 min, and so on.
+
 Hold `Space` to postpone a break by 5 min. A notification comes a minute
-before each break. A longer break resets the shorter timers.
+before each break and names it. A long break also resets the eye timer; a
+lock resets every timer.
 
 ## Settings
 
