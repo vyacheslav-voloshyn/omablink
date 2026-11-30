@@ -277,6 +277,9 @@ const allOff = Object.assign({}, settings, { eyeEnabled: false, longEnabled: fal
 assert.deepStrictEqual(Model.nextBreak(idle, allOff), { kind: "", seconds: Infinity })
 // Switching the eye off moves the next break to the stand-up without bringing it closer.
 assert.deepStrictEqual(Model.settleSchedule({ micro: 100, long: 0, lock: 0 }, Object.assign({}, eyeOff, { eyeEnabled: true }), eyeOff).warn, true)
+// A rest is not worth asking about for a tier that is off, however far its clock has run.
+assert.deepStrictEqual(Model.restOnReturn(300, false, eyeOff, { micro: 500, long: 30, lock: 0 }), { tiers: [], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(300, false, eyeOff, { micro: 0, long: 1500, lock: 0 }), { tiers: ["micro", "long"], ask: true })
 // An absence shorter than a stand-up rests nothing when the eye break is off.
 assert.deepStrictEqual(Model.tiersRestedBy(60, eyeOff), [])
 assert.deepStrictEqual(Model.tiersRestedBy(120, eyeOff), ["micro", "long"])

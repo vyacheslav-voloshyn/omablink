@@ -358,6 +358,9 @@ Panel {
                   readonly property int value: present ? root.numberSetting(modelData.key) : 0
                   readonly property var parts: root.valueParts(value, present ? modelData.unit : "")
                   readonly property bool hot: pillMouse.containsMouse
+                  // A notch is 120; a touchpad sends many small deltas, which
+                  // add up to a step instead of each writing shell.json.
+                  property real wheelDelta: 0
 
                   width: root.pillWidth
                   height: Style.spacing.controlHeight
@@ -432,7 +435,15 @@ Panel {
                         else if (mouse.x > width * 2 / 3) slot.stepBy(1)
                       }
                       onWheel: function (wheel) {
-                        slot.stepBy(wheel.angleDelta.y > 0 ? 1 : -1)
+                        if (wheel.angleDelta.y === 0) {
+                          wheel.accepted = false
+                          return
+                        }
+                        slot.wheelDelta += wheel.angleDelta.y
+                        if (Math.abs(slot.wheelDelta) >= 120) {
+                          slot.stepBy(slot.wheelDelta > 0 ? 1 : -1)
+                          slot.wheelDelta = 0
+                        }
                         wheel.accepted = true
                       }
                     }

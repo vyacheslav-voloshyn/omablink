@@ -331,7 +331,7 @@ function restOnReturn(awaySeconds, suspended, settings, elapsed) {
   var tiers = tiersRestedBy(awaySeconds, settings)
   var worth = false
   for (var i = 0; i < tiers.length; i++)
-    if ((elapsed[tiers[i]] || 0) * 3 >= tierPeriod(tiers[i], settings)) worth = true
+    if (tierEnabled(tiers[i], settings) && (elapsed[tiers[i]] || 0) * 3 >= tierPeriod(tiers[i], settings)) worth = true
   if (!worth) return { tiers: [], ask: false }
   return { tiers: tiers, ask: !suspended }
 }

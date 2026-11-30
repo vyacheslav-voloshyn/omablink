@@ -77,6 +77,9 @@ BarWidget {
   // break retried every minute through a call counts and warns once.
   property bool deferredOnce: false
   property bool releaseWarned: false
+  // A postponed eye break that was started by hand while the eye break is off:
+  // its slot must come back instead of passing silently.
+  property bool keepEyeSlot: false
   property int idleTicks: 0
   property bool suspendedAway: false
   // Tiers an absence would rest, while the card asks whether it did.
@@ -188,6 +191,7 @@ BarWidget {
     root.deferReason = ""
     root.deferredOnce = false
     root.releaseWarned = false
+    root.keepEyeSlot = false
     root.blinkElapsed = 0
   }
 
@@ -289,6 +293,7 @@ BarWidget {
     root.deferReason = ""
     root.deferredOnce = false
     root.releaseWarned = false
+    root.keepEyeSlot = false
     root.blinkElapsed = 0
     root.restTiers = []
     root.breakKind = tier
@@ -356,6 +361,7 @@ BarWidget {
     if (!root.breaking || root.breakKind === "lock" || !root.overlayShown) return
     bump("postponed")
     root.elapsed = Model.slotIn(root.elapsed, root.config, root.config.postponeSeconds, root.breakKind)
+    root.keepEyeSlot = root.breakKind === "micro" && !root.config.eyeEnabled
     root.headsUpFor = ""
     root.deferReason = ""
     finishOverlay("skip")
@@ -592,13 +598,9 @@ BarWidget {
       }
 
       var due = Model.dueTier(root.elapsed, root.config)
-      if (Model.passesSilently(due, root.config)) {
+      if (!root.keepEyeSlot && Model.passesSilently(due, root.config)) {
         root.elapsed = { micro: 0, long: root.elapsed.long, lock: root.elapsed.lock }
         root.inputWait = 0
-        root.headsUpFor = ""
-        root.deferReason = ""
-        root.deferredOnce = false
-        root.releaseWarned = false
         return
       }
       if (due !== "") {
