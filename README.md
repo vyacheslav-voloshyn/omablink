@@ -27,7 +27,7 @@ and its daily stats in `~/.local/state/omarchy/omablink.json`.
 | Reminder | Default | Skip |
 |---|---|---|
 | Eye break, fullscreen | every 20 min, 20 s | hold `Esc` |
-| Long break, "stand up" | at the first eye break after 60 min, 3 min | hold `Esc` |
+| Stand up | at the first eye break after 60 min, 3 min | hold `Esc` |
 | Screen lock, after a countdown | off (the `Lock` preset: first eye break after 45 min) | no |
 | Blink hint, a corner card ![Blink hint](assets/blink.png) | every 10 min, not during a hold | goes by itself |
 
@@ -42,12 +42,12 @@ seconds, then locks. The lock switches the keyboard to the first `kb_layout`
 entry so the password can be typed, and switches the main keyboard back after
 the unlock (this uses `jq`).
 
-Lock and long breaks take the place of the next eye break once their time has
+A stand-up or lock takes the place of the next eye break once its time has
 passed, so breaks keep an even rhythm: with eye breaks every 30 min and a lock
 every 45 min, the lock comes at 60 min, 120 min, and so on.
 
 Hold `Space` to postpone a break by 5 min. A notification comes a minute
-before each break and names it. A long break also resets the eye timer; a
+before each break and names it. A stand-up also resets the eye timer; a
 lock resets every timer. The blink hint's clock starts over after each break.
 
 A pause lasts `pauseMinutes` (an hour) and ends by itself; resume earlier with
@@ -74,7 +74,24 @@ are.
 follows OSHA and the UK HSE, who suggest a short break from the screen every
 hour. Change any value afterwards and the panel says `custom`.
 
-The panel has the schedule and the switches. The lengths you set once (lock
+Below the presets the panel has one row per break: eye break, stand up, lock
+screen and blink hint. The icon tile at the left of a row is its switch: lit
+means on, crossed out means off, and a break that is off keeps its numbers,
+dimmed. The two pills hold how often the break comes (`EVERY`) and how long it
+lasts (`FOR`, eye break and stand up only). Hover a pill for `‹ ›`, click an
+arrow or scroll the wheel over it to change the value. Lengths of a minute or
+more read in minutes. Today's numbers follow, then the hold conditions as chips
+(`WAIT WHILE`, a ticked chip is on) and the two bar options (`BAR`). The
+buttons at the bottom start an eye break or a stand-up now and pause the timers.
+
+The eye break can be switched off. Slots keep coming every `workMinutes`, so a
+stand-up or lock keeps its even rhythm; a slot that would have been an eye break
+passes silently and the eye clock starts over. The bar, the tooltip and the
+heads-up name the next break that will actually show. With eye break, stand-up
+and lock all off, the bar says `off`. Blink hints keep their own clock, and
+`breakNow` and the panel's Eye break button still start an eye break by hand.
+
+The lengths you set once (lock
 countdown, postpone, idle, heads-up, pause, blink hint length) and the meeting
 pattern and calendar file are set in the widget's entry in
 `~/.config/omarchy/shell.json`, or with `set` (see Command line). The panel
@@ -87,8 +104,8 @@ writes to the same entry.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `workMinutes` / `breakSeconds` | 20 / 20 | Eye break interval / length |
-| `longEnabled`, `longMinutes` / `longSeconds` | true, 60 / 180 | Long break |
+| `eyeEnabled`, `workMinutes` / `breakSeconds` | true, 20 / 20 | Eye break on or off, interval / length; `workMinutes` is also the slot spacing |
+| `longEnabled`, `longMinutes` / `longSeconds` | true, 60 / 180 | Stand up |
 | `lockEnabled`, `lockMinutes`, `lockCountdownSeconds` | false, 45, 30 | Screen lock |
 | `blinkEnabled`, `blinkMinutes` / `blinkHintSeconds` | true, 10 / 2 | Blink hint |
 | `barIcon`, `barIconAnimated` | true, true | Eye beside the countdown; it blinks with each hint and every 10 s in the last minute |
@@ -129,8 +146,8 @@ and waits, it says so ("Eye break waiting: call in progress").
 
 ## Back from away
 
-An absence can be the break: eye breaks after `breakSeconds`, lock and long
-breaks after `longSeconds`. Sitting still while reading looks the same as
+An absence can be the break: eye breaks after `breakSeconds`, stand-up and lock
+after `longSeconds`. Sitting still while reading looks the same as
 being away, so when you come back a card in the corner asks **Did you rest?**
 **Rested** counts the absence as the breaks it fits, **Not rested** keeps the
 timers where they were, and no answer within 10 s counts as rested. The
@@ -163,7 +180,7 @@ changes.
 ```
 omarchy-shell amsi.omablink status | stats | panel
 omarchy-shell amsi.omablink pause | resume | toggle | skip | blink
-omarchy-shell amsi.omablink breakNow | longNow | lockNow
+omarchy-shell amsi.omablink breakNow | longNow | lockNow     # eye break, stand up, lock
 omarchy-shell amsi.omablink set <key> <value>     # e.g. set workMinutes 25
 omarchy-shell amsi.omablink preset <name>         # 20-20-20, Hourly or Lock
 ```

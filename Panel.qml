@@ -4,7 +4,7 @@ import qs.Commons
 import qs.Ui
 import "Model.js" as Model
 
-// The widget's popover: today's numbers, the schedule, the hold conditions.
+// The widget's popover: the schedule, today's numbers, the hold conditions.
 //
 // Omarchy stores a bar widget's `settingsForm` in the plugin metadata but
 // never renders it, so there is no host settings dialog to hook into — this
@@ -12,9 +12,10 @@ import "Model.js" as Model
 // lengths set once (lock countdown, postpone, idle, heads-up, pause) stay in
 // shell.json and `set`.
 //
-// Laid out to stay under a screen height without scrolling: the schedule is a
-// two-column grid and the switches are single-line rows, because the stock
-// Toggle row is 54px tall and eight of them alone overran the card.
+// Laid out to stay under a screen height without scrolling: one row per break
+// (its icon tile is its switch, its values are pills) and the holds and bar
+// options are wrapping chips, because the stock Toggle row is 54px tall and
+// a dozen of them overran the card.
 //
 // It owns no state: values come from the host widget and every edit leaves
 // through settingChanged, so shell.json stays the single source of truth.
@@ -78,6 +79,18 @@ Panel {
     else root.open()
   }
 
+  readonly property real rowPadding: Style.spacing.lg
+  readonly property real slotGap: Style.spacing.xl
+  readonly property real pillWidth: Style.space(84)
+
+  // A length of a minute or more reads in minutes; the stored unit stays
+  // seconds, so stepping is unaffected.
+  function valueParts(value, unit) {
+    if (unit !== "s" || value < 60) return { number: String(value), unit: unit }
+    var rest = value % 60
+    return { number: Math.floor(value / 60) + (rest === 0 ? "" : ":" + (rest < 10 ? "0" : "") + rest), unit: "min" }
+  }
+
   function numberSetting(name) {
     var fallback = root.defaults[name]
     return Model.clampNumber(setting(name, fallback), fallback, 1, 100000)
@@ -93,7 +106,7 @@ Panel {
     focusTarget: keyCatcher
     // KeyboardPanel's own helpers: they add the card's vertical inset and
     // clamp to what actually fits on screen.
-    contentWidth: panel.fittedContentWidth(Style.space(400))
+    contentWidth: panel.fittedContentWidth(Style.space(460))
     contentHeight: panel.fittedContentHeight(layout.implicitHeight)
 
     PanelKeyCatcher {
@@ -124,81 +137,6 @@ Panel {
         }
       }
 
-      // --- today ------------------------------------------------------------
-
-      PanelSectionHeader {
-        width: parent.width
-        text: "TODAY"
-        foreground: root.foreground
-        fontFamily: root.fontFamily
-      }
-
-      Grid {
-        id: tiles
-        width: parent.width
-        columns: 4
-        rowSpacing: Style.spacing.sm
-        columnSpacing: Style.spacing.sm
-
-        // "deferred" counts breaks a hold made wait, once each however many
-        // minutes it waited.
-        Repeater {
-          model: [
-            { label: "eye breaks", value: String(root.day.micro) },
-            { label: "long breaks", value: String(root.day.long) },
-            { label: "locks", value: String(root.day.locks) },
-            { label: "blink hints", value: String(root.day.blinks) },
-            { label: "skipped", value: String(root.day.skipped) },
-            { label: "postponed", value: String(root.day.postponed) },
-            { label: "deferred", value: String(root.day.deferred) },
-            { label: "screen time", value: Model.formatDuration(root.day.screenSeconds) }
-          ]
-
-          Rectangle {
-            required property var modelData
-            width: (layout.width - Style.spacing.sm * (tiles.columns - 1)) / tiles.columns
-            height: tile.implicitHeight + Style.space(14)
-            radius: Style.cornerRadius
-            color: Style.normalFillFor(root.foreground, Color.accent)
-
-            Column {
-              id: tile
-              anchors.left: parent.left
-              anchors.leftMargin: Style.space(10)
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(1)
-
-              Text {
-                textFormat: Text.PlainText
-                text: modelData.value
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.heading
-                font.bold: true
-              }
-              Text {
-                textFormat: Text.PlainText
-                text: modelData.label
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-              }
-            }
-          }
-        }
-      }
-
-      PanelSeparator { width: parent.width }
-
-      // --- schedule ---------------------------------------------------------
-
-      PanelSectionHeader {
-        width: parent.width
-        text: root.preset === "" ? "SCHEDULE · CUSTOM" : "SCHEDULE"
-        foreground: root.foreground
-        fontFamily: root.fontFamily
-      }
-
       Row {
         id: presetRow
         width: parent.width
@@ -220,92 +158,286 @@ Panel {
         }
       }
 
-      Grid {
-        width: parent.width
-        columns: 2
-        rowSpacing: Style.spacing.md
-        columnSpacing: Style.spacing.md
+      // --- breaks -----------------------------------------------------------
 
-        // Explicit − / + buttons with a sensible step per field instead of a
-        // SpinBox: its arrows were nearly invisible slivers at the field's
-        // edges, and one stray click there quietly rewrote the schedule.
+      Column {
+        width: parent.width
+        spacing: Style.spacing.md
+
+        Item {
+          width: parent.width
+          height: columnTitle.implicitHeight
+
+          PanelSectionHeader {
+            id: columnTitle
+            anchors.left: parent.left
+            anchors.leftMargin: root.rowPadding
+            text: root.preset === "" ? "BREAKS · CUSTOM" : "BREAKS"
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+          }
+
+          Row {
+            anchors.right: parent.right
+            anchors.rightMargin: root.rowPadding
+            spacing: root.slotGap
+
+            Repeater {
+              model: ["EVERY", "FOR"]
+
+              PanelSectionHeader {
+                required property string modelData
+                width: root.pillWidth
+                horizontalAlignment: Text.AlignHCenter
+                text: modelData
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+              }
+            }
+          }
+        }
+
+        // The icon tile is the switch. A break that is off keeps its numbers,
+        // dimmed, so turning it back on starts from what was set.
         Repeater {
           model: [
-            { key: "workMinutes", label: "eye break every", unit: "min", from: 1, to: 180, step: 5 },
-            { key: "breakSeconds", label: "eye break length", unit: "s", from: 5, to: 300, step: 5 },
-            { key: "longMinutes", label: "long break every", unit: "min", from: 15, to: 600, step: 15 },
-            { key: "longSeconds", label: "long break length", unit: "s", from: 30, to: 900, step: 15 },
-            { key: "lockMinutes", label: "lock screen every", unit: "min", from: 10, to: 600, step: 5 },
-            { key: "blinkMinutes", label: "blink hint every", unit: "min", from: 1, to: 120, step: 1 }
+            { key: "eyeEnabled", icon: "eye", name: "Eye break", hint: "look into the distance",
+              every: { key: "workMinutes", unit: "min", from: 1, to: 180, step: 5 },
+              length: { key: "breakSeconds", unit: "s", from: 5, to: 300, step: 5 } },
+            { key: "longEnabled", icon: "person", name: "Stand up", hint: "walk, stretch · Esc skips",
+              every: { key: "longMinutes", unit: "min", from: 15, to: 600, step: 15 },
+              length: { key: "longSeconds", unit: "s", from: 30, to: 900, step: 15 } },
+            { key: "lockEnabled", icon: "lock", name: "Lock screen", hint: "a hard stop, no skip",
+              every: { key: "lockMinutes", unit: "min", from: 10, to: 600, step: 5 }, length: null },
+            { key: "blinkEnabled", icon: "blink", name: "Blink hint", hint: "a quiet nudge in the corner",
+              every: { key: "blinkMinutes", unit: "min", from: 1, to: 120, step: 1 }, length: null }
           ]
 
-          Column {
-            id: cell
+          Rectangle {
+            id: breakRow
             required property var modelData
-            readonly property int value: root.numberSetting(modelData.key)
-            width: (layout.width - Style.spacing.md) / 2
-            spacing: Style.space(3)
+            readonly property bool fallback: root.defaults[modelData.key] === true
+            readonly property bool on: Model.boolSetting(root.setting(modelData.key, fallback), fallback)
+            readonly property color iconColor: on ? Color.accent : root.dim
 
-            function stepBy(direction) {
-              var next = Model.stepValue(cell.value, cell.modelData.step, direction,
-                                         cell.modelData.from, cell.modelData.to)
-              if (next !== cell.value) root.settingChanged(cell.modelData.key, next)
-            }
+            width: layout.width
+            height: Style.space(36) + root.rowPadding * 2
+            radius: Style.cornerRadius
+            color: on ? Style.normalFillFor(root.foreground, Color.accent) : "transparent"
+            border.width: on ? 0 : 1
+            border.color: Style.normalBorderFor(root.foreground, Color.accent)
 
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: cell.modelData.label
-              color: root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              elide: Text.ElideRight
-            }
+            Rectangle {
+              id: tile
+              anchors.left: parent.left
+              anchors.leftMargin: root.rowPadding
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(36)
+              height: width
+              radius: Style.cornerRadius
+              color: tileMouse.containsMouse ? Style.hoverFillFor(root.foreground, Color.accent)
+                : breakRow.on ? Style.selectedFillFor(root.foreground, Color.accent) : "transparent"
+              border.width: 1
+              border.color: breakRow.on ? Style.selectedBorderFor(root.foreground, Color.accent)
+                : Style.normalBorderFor(root.foreground, Color.accent)
 
-            Item {
-              width: parent.width
-              height: Style.spacing.controlHeight
+              Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
-              Button {
-                id: minus
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: height
-                height: parent.height
-                text: "−"
-                bordered: true
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                enabled: cell.value > cell.modelData.from
-                opacity: enabled ? 1 : 0.35
-                onClicked: cell.stepBy(-1)
+              EyeGlyph {
+                anchors.centerIn: parent
+                visible: breakRow.modelData.icon === "eye"
+                width: Math.round(parent.width * 0.55)
+                height: width
+                lineColor: breakRow.iconColor
+                irisColor: breakRow.iconColor
               }
+
+              Canvas {
+                id: glyph
+                anchors.centerIn: parent
+                visible: breakRow.modelData.icon !== "eye"
+                width: Math.round(parent.width * 0.55)
+                height: width
+                antialiasing: true
+                property color stroke: breakRow.iconColor
+                onStrokeChanged: requestPaint()
+                onWidthChanged: requestPaint()
+
+                // Drawn on a 24-unit grid, like the eye beside it.
+                onPaint: {
+                  var ctx = getContext("2d")
+                  ctx.reset()
+                  ctx.scale(width / 24, height / 24)
+                  ctx.strokeStyle = stroke
+                  ctx.lineWidth = 1.8
+                  ctx.lineCap = "round"
+                  ctx.beginPath()
+                  var icon = breakRow.modelData.icon
+                  if (icon === "person") {
+                    ctx.arc(12, 4.5, 2, 0, 2 * Math.PI)
+                    ctx.moveTo(12, 7.5); ctx.lineTo(12, 14.5)
+                    ctx.moveTo(12, 14.5); ctx.lineTo(9, 20.5)
+                    ctx.moveTo(12, 14.5); ctx.lineTo(15, 20.5)
+                    ctx.moveTo(7, 10.5); ctx.lineTo(12, 9); ctx.lineTo(17, 10.5)
+                  } else if (icon === "lock") {
+                    ctx.roundedRect(5, 11, 14, 9, 2, 2)
+                    ctx.moveTo(8, 11); ctx.lineTo(8, 8)
+                    ctx.arc(12, 8, 4, Math.PI, 0)
+                    ctx.lineTo(16, 11)
+                  } else {
+                    ctx.moveTo(3, 12); ctx.bezierCurveTo(7, 16, 17, 16, 21, 12)
+                    ctx.moveTo(6, 15.5); ctx.lineTo(4.5, 17.5)
+                    ctx.moveTo(12, 16.5); ctx.lineTo(12, 19)
+                    ctx.moveTo(18, 15.5); ctx.lineTo(19.5, 17.5)
+                  }
+                  ctx.stroke()
+                }
+              }
+
+              Rectangle {
+                anchors.centerIn: parent
+                visible: !breakRow.on
+                width: parent.width - Style.space(14)
+                height: 2
+                rotation: -35
+                color: root.dim
+              }
+
+              MouseArea {
+                id: tileMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.settingChanged(breakRow.modelData.key, !breakRow.on)
+              }
+            }
+
+            Column {
+              anchors.left: tile.right
+              anchors.leftMargin: root.slotGap
+              anchors.right: pills.left
+              anchors.rightMargin: root.slotGap
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(2)
 
               Text {
-                anchors.left: minus.right
-                anchors.right: plus.left
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignHCenter
+                width: parent.width
                 textFormat: Text.PlainText
-                text: cell.value + " " + cell.modelData.unit
-                color: root.foreground
+                text: breakRow.modelData.name
+                color: breakRow.on ? root.foreground : root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
+                font.bold: true
+                elide: Text.ElideRight
               }
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: breakRow.modelData.hint
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
+              }
+            }
 
-              Button {
-                id: plus
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                width: height
-                height: parent.height
-                text: "+"
-                bordered: true
-                foreground: root.foreground
-                fontFamily: root.fontFamily
-                enabled: cell.value < cell.modelData.to
-                opacity: enabled ? 1 : 0.35
-                onClicked: cell.stepBy(1)
+            Row {
+              id: pills
+              anchors.right: parent.right
+              anchors.rightMargin: root.rowPadding
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: root.slotGap
+
+              Repeater {
+                model: [breakRow.modelData.every, breakRow.modelData.length]
+
+                Item {
+                  id: slot
+                  required property var modelData
+                  readonly property bool present: modelData !== null && modelData !== undefined
+                  readonly property int value: present ? root.numberSetting(modelData.key) : 0
+                  readonly property var parts: root.valueParts(value, present ? modelData.unit : "")
+                  readonly property bool hot: pillMouse.containsMouse
+
+                  width: root.pillWidth
+                  height: Style.spacing.controlHeight
+
+                  function stepBy(direction) {
+                    if (!present) return
+                    var next = Model.stepValue(value, modelData.step, direction, modelData.from, modelData.to)
+                    if (next !== value) root.settingChanged(modelData.key, next)
+                  }
+
+                  Rectangle {
+                    anchors.fill: parent
+                    visible: slot.present
+                    radius: Style.cornerRadius
+                    color: slot.hot ? Style.hoverFillFor(root.foreground, Color.accent)
+                      : breakRow.on ? Style.normalFillFor(root.foreground, Color.accent) : "transparent"
+                    border.width: 1
+                    border.color: slot.hot ? Style.hoverBorderFor(root.foreground, Color.accent)
+                      : Style.normalBorderFor(root.foreground, Color.accent)
+
+                    Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+
+                    Row {
+                      anchors.centerIn: parent
+                      spacing: Style.space(4)
+
+                      Text {
+                        textFormat: Text.PlainText
+                        text: slot.parts.number
+                        color: slot.hot ? Color.accent : breakRow.on ? root.foreground : root.dim
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.body
+                        font.bold: true
+                        font.features: { "tnum": 1 }
+                      }
+                      Text {
+                        textFormat: Text.PlainText
+                        text: slot.parts.unit
+                        color: root.dim
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.body
+                      }
+                    }
+
+                    Repeater {
+                      model: [{ text: "‹", direction: -1 }, { text: "›", direction: 1 }]
+
+                      Text {
+                        required property var modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: modelData.direction < 0 ? parent.left : undefined
+                        anchors.right: modelData.direction > 0 ? parent.right : undefined
+                        anchors.leftMargin: Style.spacing.md
+                        anchors.rightMargin: Style.spacing.md
+                        visible: slot.hot
+                        textFormat: Text.PlainText
+                        text: modelData.text
+                        color: Color.accent
+                        font.family: root.fontFamily
+                        font.pixelSize: Style.font.heading
+                      }
+                    }
+
+                    MouseArea {
+                      id: pillMouse
+                      anchors.fill: parent
+                      enabled: slot.present
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onClicked: function (mouse) {
+                        if (mouse.x < width / 3) slot.stepBy(-1)
+                        else if (mouse.x > width * 2 / 3) slot.stepBy(1)
+                      }
+                      onWheel: function (wheel) {
+                        slot.stepBy(wheel.angleDelta.y > 0 ? 1 : -1)
+                        wheel.accepted = true
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -314,81 +446,140 @@ Panel {
 
       PanelSeparator { width: parent.width }
 
-      // --- switches ---------------------------------------------------------
+      // --- today ------------------------------------------------------------
 
       PanelSectionHeader {
         width: parent.width
-        text: "BREAKS AND HOLDS"
+        text: "TODAY"
         foreground: root.foreground
         fontFamily: root.fontFamily
       }
 
-      Column {
+      Flow {
         width: parent.width
-        spacing: 0
+        spacing: Style.spacing.huge
 
         Repeater {
           model: [
-            { key: "longEnabled", label: "Long breaks" },
-            { key: "lockEnabled", label: "Lock the screen (no skip)" },
-            { key: "blinkEnabled", label: "Blink hints" },
-            { key: "barIcon", label: "Eye icon in the bar" },
-            { key: "barIconAnimated", label: "Animate the bar eye" },
-            { key: "pauseOnFullscreen", label: "Hold on fullscreen" },
-            { key: "pauseOnMicrophone", label: "Hold on calls (microphone)" },
-            { key: "pauseOnVideo", label: "Hold on camera or screen share" },
-            { key: "pauseOnMeeting", label: "Hold while a meeting window is open" },
-            { key: "pauseOnCalendar", label: "Hold during calendar meetings" },
-            { key: "pauseOnMedia", label: "Hold while a video plays" },
-            { key: "pauseOnIdle", label: "Hold while away" }
+            { label: "eye breaks", value: String(root.day.micro) },
+            { label: "stand-ups", value: String(root.day.long) },
+            { label: "locks", value: String(root.day.locks) },
+            { label: "screen time", value: Model.formatDuration(root.day.screenSeconds) }
           ]
 
-          Rectangle {
-            id: switchRow
+          Item {
             required property var modelData
-            readonly property bool fallback: typeof root.defaults[modelData.key] === "boolean" ? root.defaults[modelData.key] : true
-            readonly property bool on: Model.boolSetting(root.setting(modelData.key, fallback), fallback)
-
-            width: layout.width
-            height: Style.spacing.controlHeight + Style.space(4)
-            radius: Style.cornerRadius
-            color: rowMouse.containsMouse ? Style.hoverFillFor(root.foreground, Color.accent) : "transparent"
-
-            Behavior on color { ColorAnimation { duration: Style.duration(120) } }
+            width: figure.width + Style.space(5) + figureLabel.width
+            height: figure.height
 
             Text {
-              anchors.left: parent.left
-              anchors.leftMargin: Style.spacing.lg
-              anchors.right: toggle.left
-              anchors.rightMargin: Style.spacing.md
-              anchors.verticalCenter: parent.verticalCenter
+              id: figure
               textFormat: Text.PlainText
-              text: switchRow.modelData.label
-              color: switchRow.on ? root.foreground : root.dim
+              text: modelData.value
+              color: root.foreground
               font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-              elide: Text.ElideRight
+              font.pixelSize: Style.font.heading
+              font.bold: true
             }
+            Text {
+              id: figureLabel
+              anchors.left: figure.right
+              anchors.leftMargin: Style.space(5)
+              anchors.baseline: figure.baseline
+              textFormat: Text.PlainText
+              text: modelData.label
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+          }
+        }
+      }
 
-            ToggleSwitch {
-              id: toggle
-              anchors.right: parent.right
-              anchors.rightMargin: Style.spacing.sm
-              anchors.verticalCenter: parent.verticalCenter
-              checked: switchRow.on
-              foreground: root.foreground
-              trackHeight: Math.round(Style.spacing.controlHeight * 0.6)
-              // The row owns the click, so the switch is decoration with state.
-              interactive: false
-            }
+      Text {
+        width: parent.width
+        visible: text !== ""
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        color: root.dim
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+        text: {
+          var parts = []
+          var counts = [
+            [root.day.postponed, " postponed"], [root.day.deferred, " waited for a hold"],
+            [root.day.skipped, " skipped"], [root.day.blinks, " blink hints"]
+          ]
+          for (var i = 0; i < counts.length; i++)
+            if (counts[i][0] > 0) parts.push(counts[i][0] + counts[i][1])
+          return parts.join(" · ")
+        }
+      }
 
-            MouseArea {
-              id: rowMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.settingChanged(switchRow.modelData.key, !switchRow.on)
-            }
+      PanelSeparator { width: parent.width }
+
+      // --- holds and bar ----------------------------------------------------
+
+      PanelSectionHeader {
+        width: parent.width
+        text: "WAIT WHILE"
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+      }
+
+      Flow {
+        width: parent.width
+        spacing: Style.spacing.lg
+
+        Repeater {
+          model: [
+            { key: "pauseOnMicrophone", label: "on a call" },
+            { key: "pauseOnVideo", label: "camera or screen share" },
+            { key: "pauseOnMeeting", label: "in a meeting window" },
+            { key: "pauseOnCalendar", label: "calendar meeting" },
+            { key: "pauseOnMedia", label: "a video plays" },
+            { key: "pauseOnFullscreen", label: "fullscreen" },
+            { key: "pauseOnIdle", label: "away" }
+          ]
+
+          Button {
+            required property var modelData
+            readonly property bool on: Model.boolSetting(root.setting(modelData.key, true), true)
+            text: (on ? "✓ " : "") + modelData.label
+            bordered: true
+            selected: on
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            onClicked: root.settingChanged(modelData.key, !on)
+          }
+        }
+      }
+
+      Row {
+        spacing: Style.spacing.lg
+
+        PanelSectionHeader {
+          anchors.verticalCenter: parent.verticalCenter
+          text: "BAR"
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+        }
+
+        Repeater {
+          model: [
+            { key: "barIcon", label: "eye icon" },
+            { key: "barIconAnimated", label: "animate" }
+          ]
+
+          Button {
+            required property var modelData
+            readonly property bool on: Model.boolSetting(root.setting(modelData.key, true), true)
+            text: (on ? "✓ " : "") + modelData.label
+            bordered: true
+            selected: on
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            onClicked: root.settingChanged(modelData.key, !on)
           }
         }
       }
@@ -403,7 +594,7 @@ Panel {
         Repeater {
           model: [
             { action: "breakNow", label: "Eye break" },
-            { action: "longNow", label: "Long break" },
+            { action: "longNow", label: "Stand up" },
             { action: "togglePause", label: root.paused ? "Resume" : "Pause " + Model.formatRemaining(root.pauseSeconds) }
           ]
 
