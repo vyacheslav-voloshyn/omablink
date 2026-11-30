@@ -529,7 +529,7 @@ BarWidget {
       // Back from an absence: every break that fits in it may already have
       // happened away from the screen.
       if (root.idleTicks > 0) {
-        var back = Model.restOnReturn(root.idleTicks, root.suspendedAway, root.config)
+        var back = Model.restOnReturn(root.idleTicks, root.suspendedAway, root.config, root.elapsed)
         root.idleTicks = 0
         root.suspendedAway = false
         if (back.ask) {

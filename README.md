@@ -120,6 +120,9 @@ being away, so when you come back a card in the corner asks **Did you rest?**
 **Rested** counts the absence as the breaks it fits, **Not rested** keeps the
 timers where they were, and no answer within 10 s counts as rested. The
 timers wait while the card is up. A suspend counts as rested without asking.
+An absence only counts once a break it covers is at least a third of its
+interval away from the last one, so nothing asks after an unlock that just
+followed a lock.
 Sitting still through a video or a call is watching, not away.
 
 ### Calendar

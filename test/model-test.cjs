@@ -212,9 +212,18 @@ assert.deepStrictEqual(Model.tiersRestedBy(60, longEyeBreak), ["micro", "long", 
 assert.deepStrictEqual(Model.tiersRestedBy(60, Object.assign({}, longEyeBreak, { longEnabled: false, lockEnabled: false })), [])
 
 // Coming back, the rest is asked for unless the machine was asleep.
-assert.deepStrictEqual(Model.restOnReturn(10, false, settings), { tiers: [], ask: false })
-assert.deepStrictEqual(Model.restOnReturn(30, false, settings), { tiers: ["micro"], ask: true })
-assert.deepStrictEqual(Model.restOnReturn(600, true, settings), { tiers: ["micro", "long", "lock"], ask: false })
+// Only when a tier it rests is a third through its period: after a lock
+// every clock is near zero and there is nothing to credit.
+const eye30 = Object.assign({}, settings, { workMinutes: 30 })
+const all = (seconds) => ({ micro: seconds, long: seconds, lock: seconds })
+assert.deepStrictEqual(Model.restOnReturn(10, false, eye30, all(900)), { tiers: [], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(600, false, eye30, all(180)), { tiers: [], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(30, false, eye30, { micro: 900, long: 900, lock: 900 }), { tiers: ["micro"], ask: true })
+assert.deepStrictEqual(Model.restOnReturn(30, false, eye30, { micro: 599, long: 0, lock: 0 }), { tiers: [], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(600, false, eye30, { micro: 60, long: 60, lock: 2700 }),
+  { tiers: ["micro", "long", "lock"], ask: true })
+assert.deepStrictEqual(Model.restOnReturn(600, true, eye30, all(900)), { tiers: ["micro", "long", "lock"], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(600, true, eye30, all(180)), { tiers: [], ask: false })
 
 // The label counts down to the next slot, and names what that slot will be.
 assert.strictEqual(Model.secondsToNext({ micro: 0, long: 0, lock: 0 }, settings), 1200)

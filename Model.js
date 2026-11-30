@@ -295,10 +295,16 @@ function tiersRestedBy(awaySeconds, settings) {
 // Coming back from an absence: which tiers it rested, and whether to ask.
 // Reading without touching anything looks the same as being away, so the
 // rest is asked for. A suspend leaves no doubt: nobody reads a sleeping
-// screen.
-function restOnReturn(awaySeconds, suspended, settings) {
+// screen. A rest is only worth crediting once some tier it covers is a third
+// through its period; right after a lock every clock is near zero, and the
+// question after the unlock would gain nothing.
+function restOnReturn(awaySeconds, suspended, settings, elapsed) {
   var tiers = tiersRestedBy(awaySeconds, settings)
-  return { tiers: tiers, ask: tiers.length > 0 && !suspended }
+  var worth = false
+  for (var i = 0; i < tiers.length; i++)
+    if ((elapsed[tiers[i]] || 0) * 3 >= tierPeriod(tiers[i], settings)) worth = true
+  if (!worth) return { tiers: [], ask: false }
+  return { tiers: tiers, ask: !suspended }
 }
 
 // The least warning a break gets once something else moved it: the end of a
