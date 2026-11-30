@@ -47,6 +47,7 @@ Panel {
   // card is dark whatever the bar does.
   readonly property color foreground: bar ? bar.foreground : Color.foreground
   readonly property color dim: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.6)
+  readonly property color faint: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.15)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // The bar collapses its center section 120ms after the pointer leaves it
@@ -224,8 +225,6 @@ Panel {
             height: Style.space(36) + root.rowPadding * 2
             radius: Style.cornerRadius
             color: on ? Style.normalFillFor(root.foreground, Color.accent) : "transparent"
-            border.width: on ? 0 : 1
-            border.color: Style.normalBorderFor(root.foreground, Color.accent)
 
             Rectangle {
               id: tile
@@ -238,8 +237,7 @@ Panel {
               color: tileMouse.containsMouse ? Style.hoverFillFor(root.foreground, Color.accent)
                 : breakRow.on ? Style.selectedFillFor(root.foreground, Color.accent) : "transparent"
               border.width: 1
-              border.color: breakRow.on ? Style.selectedBorderFor(root.foreground, Color.accent)
-                : Style.normalBorderFor(root.foreground, Color.accent)
+              border.color: breakRow.on ? Style.selectedBorderFor(root.foreground, Color.accent) : root.faint
 
               Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
@@ -379,7 +377,7 @@ Panel {
                       : breakRow.on ? Style.normalFillFor(root.foreground, Color.accent) : "transparent"
                     border.width: 1
                     border.color: slot.hot ? Style.hoverBorderFor(root.foreground, Color.accent)
-                      : Style.normalBorderFor(root.foreground, Color.accent)
+                      : breakRow.on ? Style.normalBorderFor(root.foreground, Color.accent) : root.faint
 
                     Behavior on color { ColorAnimation { duration: Style.duration(120) } }
 
@@ -565,6 +563,8 @@ Panel {
           }
         }
       }
+
+      PanelSeparator { width: parent.width }
 
       Row {
         spacing: Style.spacing.lg
