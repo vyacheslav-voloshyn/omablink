@@ -114,7 +114,8 @@ BarWidget {
 
   readonly property string displayText: breaking
     ? String(breakRemaining) + "s"
-    : paused && !vertical ? "paused"
+    // A vertical bar has room for a few characters, not for the word.
+    : paused ? (vertical ? "‖" : "paused")
     : holding && !vertical ? holdWord
     : Model.formatRemaining(secondsToNext)
 
