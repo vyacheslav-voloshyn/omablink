@@ -239,7 +239,7 @@ assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 0 }, settings), "mi
 assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 1500 }, settings), "lock")
 assert.strictEqual(Model.nextTier({ micro: 0, long: 0, lock: 1499 }, settings), "micro")
 assert.strictEqual(Model.nextLabel("micro"), "Eye break")
-assert.strictEqual(Model.nextLabel("long"), "Long break")
+assert.strictEqual(Model.nextLabel("long"), "Stand up")
 assert.strictEqual(Model.nextLabel("lock"), "Lock")
 
 // Deferring or postponing moves the slot and leaves a pending lock pending.
@@ -252,6 +252,34 @@ assert.strictEqual(Model.slotIn({ micro: 10, long: 0, lock: 0 }, settings, 5000)
 // though its own clock has not reached its period.
 assert.strictEqual(Model.nextTier(Model.slotIn({ micro: 500, long: 100, lock: 0 }, settings, 300, "long"), settings), "long")
 assert.deepStrictEqual(Model.slotIn({ micro: 500, long: 100, lock: 0 }, settings, 300, "micro"), { micro: 900, long: 100, lock: 0 })
+
+// The eye break can be off. Slots keep their rhythm, an eye slot passes
+// silently, and the stand-up and lock still only come at slots.
+const eyeOff = Object.assign({}, settings, { eyeEnabled: false, longMinutes: 50, lockEnabled: false })
+const idle = { micro: 0, long: 0, lock: 0 }
+assert.strictEqual(Model.passesSilently(Model.dueTier({ micro: 1200, long: 0, lock: 0 }, eyeOff), eyeOff), true)
+assert.strictEqual(Model.passesSilently(Model.dueTier({ micro: 1200, long: 0, lock: 0 }, settings), settings), false)
+assert.strictEqual(Model.passesSilently(Model.dueTier({ micro: 1200, long: 3000, lock: 0 }, eyeOff), eyeOff), false)
+assert.strictEqual(Model.dueTier({ micro: 1200, long: 3000, lock: 0 }, eyeOff), "long")
+// The pass restarts the eye clock, so the next slot is a full interval away.
+assert.strictEqual(Model.secondsToNext({ micro: 0, long: 1200, lock: 0 }, eyeOff), 1200)
+// A 50 min stand-up lands on the 60 min slot, never at 50 min.
+assert.deepStrictEqual(Model.nextBreak(idle, eyeOff), { kind: "long", seconds: 3600 })
+assert.deepStrictEqual(Model.nextBreak({ micro: 600, long: 600, lock: 0 }, eyeOff), { kind: "long", seconds: 3000 })
+assert.deepStrictEqual(Model.nextBreak({ micro: 0, long: 3000, lock: 0 }, eyeOff), { kind: "long", seconds: 1200 })
+// Lock wins a shared slot; an earlier stand-up slot beats a later lock.
+assert.deepStrictEqual(Model.nextBreak(idle, Object.assign({}, eyeOff, { lockEnabled: true, lockMinutes: 60 })), { kind: "lock", seconds: 3600 })
+assert.deepStrictEqual(Model.nextBreak(idle, Object.assign({}, eyeOff, { lockEnabled: true, lockMinutes: 90 })), { kind: "long", seconds: 3600 })
+// Eye break on: the next slot, as before.
+assert.deepStrictEqual(Model.nextBreak({ micro: 0, long: 0, lock: 1500 }, settings), { kind: "lock", seconds: 1200 })
+// Eye, stand-up and lock all off: no next break.
+const allOff = Object.assign({}, settings, { eyeEnabled: false, longEnabled: false, lockEnabled: false })
+assert.deepStrictEqual(Model.nextBreak(idle, allOff), { kind: "", seconds: Infinity })
+// Switching the eye off moves the next break to the stand-up without bringing it closer.
+assert.deepStrictEqual(Model.settleSchedule({ micro: 100, long: 0, lock: 0 }, Object.assign({}, eyeOff, { eyeEnabled: true }), eyeOff).warn, true)
+// An absence shorter than a stand-up rests nothing when the eye break is off.
+assert.deepStrictEqual(Model.tiersRestedBy(60, eyeOff), [])
+assert.deepStrictEqual(Model.tiersRestedBy(120, eyeOff), ["micro", "long"])
 
 // --- statistics -------------------------------------------------------------
 
@@ -322,6 +350,12 @@ assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { workM
 assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { workMinutes: "20", lockEnabled: "false" })), "Hourly")
 assert.strictEqual(Model.matchPreset({ lockEnabled: true }), "")
 assert.strictEqual(Model.matchPreset({ workMinutes: 30, breakSeconds: 30, longEnabled: false, lockEnabled: true }), "Lock")
+// The eye break is part of every preset; a key never stored reads as on.
+assert.strictEqual(Model.PRESET_KEYS.includes("eyeEnabled"), true)
+for (const p of Model.PRESETS) assert.strictEqual(p.settings.eyeEnabled, true)
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { eyeEnabled: undefined })), "Hourly")
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { eyeEnabled: false })), "")
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("20-20-20"), { eyeEnabled: "false" })), "")
 assert.strictEqual(Model.presetNamed("hourly").name, "Hourly")
 assert.strictEqual(Model.presetNamed(" LOCK ").name, "Lock")
 assert.strictEqual(Model.presetNamed("x"), null)

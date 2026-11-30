@@ -211,6 +211,10 @@ if (typeof module !== "undefined") {
 // is pending and takes the place of the next eye break. Tiers that do not
 // divide each other would otherwise land minutes apart. The blink hint runs
 // on its own clock in the widget.
+//
+// The eye break can be switched off. Slots keep coming every workMinutes so
+// the stand-up and the lock keep their rhythm; a slot that would have been an
+// eye break passes silently and restarts the eye clock.
 // ---------------------------------------------------------------------------
 
 // Strongest first: when several tiers are pending at a slot, the lock wins,
@@ -227,7 +231,7 @@ function tierPeriod(kind, settings) {
 function tierEnabled(kind, settings) {
   if (kind === "lock") return settings.lockEnabled === true
   if (kind === "long") return settings.longEnabled === true
-  return true
+  return settings.eyeEnabled !== false
 }
 
 // Which break is due, given seconds elapsed per tier. "" means none: the eye
@@ -242,6 +246,12 @@ function dueTier(elapsed, settings) {
   return "micro"
 }
 
+// A slot that would be an eye break while the eye break is off: nothing is
+// shown, and the eye clock starts over as if the break had happened.
+function passesSilently(due, settings) {
+  return due === "micro" && !tierEnabled("micro", settings)
+}
+
 // What the next slot will be, judged by every clock as it will stand then.
 function nextTier(elapsed, settings) {
   var ahead = secondsToNext(elapsed, settings)
@@ -250,6 +260,24 @@ function nextTier(elapsed, settings) {
     long: (elapsed.long || 0) + ahead,
     lock: (elapsed.lock || 0) + ahead
   }, settings)
+}
+
+// The next break that will actually show and the seconds until it. With the
+// eye break on that is the next slot. With it off, slots pass silently until
+// one finds the stand-up or the lock pending; kind is "" when no break is on.
+function nextBreak(elapsed, settings) {
+  var ahead = secondsToNext(elapsed, settings)
+  if (tierEnabled("micro", settings)) return { kind: nextTier(elapsed, settings), seconds: ahead }
+  var slot = tierPeriod("micro", settings)
+  var best = { kind: "", seconds: Infinity }
+  for (var i = 0; i < TIERS.length; i++) {
+    var kind = TIERS[i]
+    if (!tierEnabled(kind, settings)) continue
+    var missing = tierPeriod(kind, settings) - (elapsed[kind] || 0) - ahead
+    var seconds = ahead + (missing > 0 ? Math.ceil(missing / slot) * slot : 0)
+    if (seconds < best.seconds) best = { kind: kind, seconds: seconds }
+  }
+  return best
 }
 
 // A copy of `elapsed` whose next slot comes in `seconds`. Only the eye clock
@@ -288,7 +316,8 @@ function tiersRestedBy(awaySeconds, settings) {
     if (tierEnabled("long", settings)) longer.push("long")
     if (tierEnabled("lock", settings)) longer.push("lock")
   }
-  var rested = away >= settings.breakSeconds || longer.length > 0 ? ["micro"] : []
+  var eyeRested = tierEnabled("micro", settings) && away >= settings.breakSeconds
+  var rested = eyeRested || longer.length > 0 ? ["micro"] : []
   return rested.concat(longer)
 }
 
@@ -325,9 +354,10 @@ function settleSchedule(elapsed, before, after) {
   var tiers = ["long", "lock"]
   for (var i = 0; i < tiers.length; i++)
     if (!tierEnabled(tiers[i], before) && tierEnabled(tiers[i], after)) next[tiers[i]] = 0
-  var wasIn = secondsToNext(elapsed, before)
-  var nowIn = secondsToNext(next, after)
-  var changed = nowIn !== wasIn || nextTier(elapsed, before) !== nextTier(next, after)
+  var was = nextBreak(elapsed, before)
+  var now = nextBreak(next, after)
+  var nowIn = now.seconds
+  var changed = nowIn !== was.seconds || was.kind !== now.kind
   if (changed && nowIn < leadSeconds(after)) next = slotIn(next, after, leadSeconds(after))
   return { elapsed: next, warn: changed }
 }
@@ -382,7 +412,7 @@ function tierTitle(kind) {
 // Names for the coming slot in the bar tooltip and the panel header.
 var NEXT_LABELS = {
   micro: "Eye break",
-  long: "Long break",
+  long: "Stand up",
   lock: "Lock"
 }
 
@@ -492,18 +522,18 @@ function clockTime(epochMs) {
 // by hand starts from something sensible.
 // ---------------------------------------------------------------------------
 
-var PRESET_KEYS = ["workMinutes", "breakSeconds", "longEnabled", "longMinutes", "longSeconds",
+var PRESET_KEYS = ["eyeEnabled", "workMinutes", "breakSeconds", "longEnabled", "longMinutes", "longSeconds",
                    "lockEnabled", "lockMinutes", "blinkEnabled", "blinkMinutes"]
 
 var PRESETS = [
   { name: "20-20-20", settings: {
-    workMinutes: 20, breakSeconds: 20, longEnabled: false, longMinutes: 240, longSeconds: 120,
+    eyeEnabled: true, workMinutes: 20, breakSeconds: 20, longEnabled: false, longMinutes: 240, longSeconds: 120,
     lockEnabled: false, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } },
   { name: "Hourly", settings: {
-    workMinutes: 20, breakSeconds: 20, longEnabled: true, longMinutes: 60, longSeconds: 180,
+    eyeEnabled: true, workMinutes: 20, breakSeconds: 20, longEnabled: true, longMinutes: 60, longSeconds: 180,
     lockEnabled: false, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } },
   { name: "Lock", settings: {
-    workMinutes: 30, breakSeconds: 30, longEnabled: false, longMinutes: 240, longSeconds: 120,
+    eyeEnabled: true, workMinutes: 30, breakSeconds: 30, longEnabled: false, longMinutes: 240, longSeconds: 120,
     lockEnabled: true, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } }
 ]
 
@@ -534,7 +564,7 @@ function schedulePart(settings) {
 // so they do not decide the match either.
 function sameSchedule(a, b) {
   if (a.workMinutes !== b.workMinutes || a.breakSeconds !== b.breakSeconds) return false
-  if (a.longEnabled !== b.longEnabled || a.lockEnabled !== b.lockEnabled
+  if (a.eyeEnabled !== b.eyeEnabled || a.longEnabled !== b.longEnabled || a.lockEnabled !== b.lockEnabled
       || a.blinkEnabled !== b.blinkEnabled) return false
   if (a.longEnabled && (a.longMinutes !== b.longMinutes || a.longSeconds !== b.longSeconds)) return false
   if (a.lockEnabled && a.lockMinutes !== b.lockMinutes) return false
@@ -571,6 +601,8 @@ if (typeof module !== "undefined") {
   module.exports.nextLabel = nextLabel
   module.exports.secondsToNext = secondsToNext
   module.exports.nextTier = nextTier
+  module.exports.nextBreak = nextBreak
+  module.exports.passesSilently = passesSilently
   module.exports.slotIn = slotIn
   module.exports.dayKey = dayKey
   module.exports.emptyDay = emptyDay

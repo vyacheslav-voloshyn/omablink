@@ -27,6 +27,7 @@ BarWidget {
   // --- settings -------------------------------------------------------------
 
   readonly property var config: ({
+    eyeEnabled: Model.boolSetting(setting("eyeEnabled", Model.DEFAULTS.eyeEnabled), Model.DEFAULTS.eyeEnabled),
     workMinutes: Model.clampNumber(setting("workMinutes", Model.DEFAULTS.workMinutes), Model.DEFAULTS.workMinutes, 1, 180),
     breakSeconds: Model.clampNumber(setting("breakSeconds", Model.DEFAULTS.breakSeconds), Model.DEFAULTS.breakSeconds, 5, 300),
     longMinutes: Model.clampNumber(setting("longMinutes", Model.DEFAULTS.longMinutes), Model.DEFAULTS.longMinutes, 15, 600),
@@ -105,27 +106,32 @@ BarWidget {
 
   readonly property bool away: config.pauseOnIdle && idleMonitor.isIdle && !Model.isWatching(holds)
   readonly property bool counting: !breaking && !paused && !away && !asking
-  readonly property int secondsToNext: Model.secondsToNext(elapsed, config)
+  // The next break that will show: with the eye break off, slots whose tier
+  // would be the eye break pass unseen. kind is "" when no break is on.
+  readonly property var upcoming: Model.nextBreak(elapsed, config)
+  readonly property bool breaksOff: upcoming.kind === ""
 
   // While a hold is on, the countdown is not the news: the break will wait
   // past zero, so the bar names what it waits for instead.
   readonly property string holdWord: Model.holdWord(holds, inputWait > 0)
-  readonly property bool holding: counting && holdWord !== ""
+  readonly property bool holding: counting && !breaksOff && holdWord !== ""
 
   readonly property string displayText: breaking
     ? String(breakRemaining) + "s"
     // A vertical bar has room for a few characters, not for the word.
     : paused ? (vertical ? "‖" : "paused")
+    : breaksOff ? "off"
     : holding && !vertical ? holdWord
-    : Model.formatRemaining(secondsToNext)
+    : Model.formatRemaining(upcoming.seconds)
 
   readonly property string statusText: {
     if (breaking) return Model.tierTitle(breakKind) + " — " + breakRemaining + "s left"
     if (paused) return "Paused until " + Model.clockTime(pausedUntil)
     if (away) return "Away — timer held"
     if (asking) return "Did you rest? Counts as rested in " + restLeft + "s"
-    return Model.holdStatus(Model.nextLabel(Model.firingTier(Model.nextTier(elapsed, config), headsUpFor, config)),
-                            secondsToNext, holds, deferReason !== "" || inputWait > 0)
+    if (breaksOff) return "Breaks are off"
+    return Model.holdStatus(Model.nextLabel(Model.firingTier(upcoming.kind, headsUpFor, config)),
+                            upcoming.seconds, holds, deferReason !== "" || inputWait > 0)
   }
 
   // --- statistics -----------------------------------------------------------
@@ -570,7 +576,7 @@ BarWidget {
 
       // The bar eye blinks every ten seconds through the last minute, so a
       // break is seen coming before the notification even arrives.
-      if (root.secondsToNext <= 60 && root.secondsToNext % 10 === 0) root.blinkEye()
+      if (root.upcoming.seconds <= 60 && root.upcoming.seconds % 10 === 0) root.blinkEye()
 
       // A hint that falls in a hold is dropped, not saved for later: a call
       // or a film is no moment for it, and neither is the second it ends.
@@ -586,6 +592,15 @@ BarWidget {
       }
 
       var due = Model.dueTier(root.elapsed, root.config)
+      if (Model.passesSilently(due, root.config)) {
+        root.elapsed = { micro: 0, long: root.elapsed.long, lock: root.elapsed.lock }
+        root.inputWait = 0
+        root.headsUpFor = ""
+        root.deferReason = ""
+        root.deferredOnce = false
+        root.releaseWarned = false
+        return
+      }
       if (due !== "") {
         // Let the sentence or the drag finish: wait for a few seconds without
         // input, but not for longer than half a minute of it.
@@ -604,15 +619,14 @@ BarWidget {
 
       // One heads-up per cycle, named after the tier the slot will be so a
       // postponed break earns a fresh warning.
-      var next = root.secondsToNext <= root.config.headsUpSeconds
-        ? Model.nextTier(root.elapsed, root.config) : ""
+      var next = root.upcoming.seconds <= root.config.headsUpSeconds ? root.upcoming.kind : ""
 
       // Nothing to wrap up while a hold is on; the deferral speaks for itself.
       if (root.config.headsUpSeconds > 0 && next !== "" && root.headsUpFor !== next
           && root.holds.length === 0) {
         root.headsUpFor = next
         root.releaseWarned = root.deferredOnce
-        root.notify(Model.tierTitle(next) + " in " + Model.formatRemaining(root.secondsToNext),
+        root.notify(Model.tierTitle(next) + " in " + Model.formatRemaining(root.upcoming.seconds),
                     next === "lock" ? "The screen locks after the countdown."
                                     : "Wrap up what you are typing.")
       }
@@ -801,8 +815,8 @@ BarWidget {
     // reach the widget is otherwise invisible from outside.
     function status(): string {
       var state = root.statusText
-      return state + " [eye " + root.config.workMinutes + "m/" + root.config.breakSeconds
-        + "s, long " + (root.config.longEnabled ? root.config.longMinutes + "m" : "off")
+      return state + " [eye " + (root.config.eyeEnabled ? root.config.workMinutes + "m/" + root.config.breakSeconds + "s" : "off")
+        + ", stand-up " + (root.config.longEnabled ? root.config.longMinutes + "m" : "off")
         + ", lock " + (root.config.lockEnabled ? root.config.lockMinutes + "m" : "off")
         + ", blink " + (root.config.blinkEnabled ? root.config.blinkMinutes + "m" : "off") + "]"
     }
