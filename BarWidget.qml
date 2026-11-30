@@ -171,6 +171,7 @@ BarWidget {
     root.deferReason = ""
     root.deferredOnce = false
     root.releaseWarned = false
+    root.blinkElapsed = 0
   }
 
   // Every instance runs this, whichever of the panel, `set` or a hand edit
@@ -261,6 +262,7 @@ BarWidget {
     root.deferReason = ""
     root.deferredOnce = false
     root.releaseWarned = false
+    root.blinkElapsed = 0
     root.breakKind = tier
     root.breakRemaining = Model.tierDuration(tier, root.config)
     root.breaking = true
@@ -507,12 +509,16 @@ BarWidget {
       // break is seen coming before the notification even arrives.
       if (root.secondsToNext <= 60 && root.secondsToNext % 10 === 0) root.blinkEye()
 
+      // A hint that falls in a hold is dropped, not saved for later: a call
+      // or a film is no moment for it, and neither is the second it ends.
       if (root.config.blinkEnabled) {
         root.blinkElapsed += 1
         if (root.blinkElapsed >= root.config.blinkMinutes * 60) {
           root.blinkElapsed = 0
-          root.bump("blinks")
-          root.showBlinkHint(root.config.blinkSeconds)
+          if (root.holds.length === 0) {
+            root.bump("blinks")
+            root.showBlinkHint(root.config.blinkSeconds)
+          }
         }
       }
 
