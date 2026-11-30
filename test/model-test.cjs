@@ -301,3 +301,23 @@ assert.strictEqual(Model.clockTime(new Date(2026, 10, 30, 14, 5).getTime()), "14
 assert.strictEqual(Model.clockTime(new Date(2026, 10, 30, 9, 30).getTime()), "09:30")
 
 console.log("schedule + stats: ok")
+
+// Presets: an empty shell.json entry is the default preset, values typed in
+// through `set` arrive as strings, and a disabled tier's numbers do not count.
+const preset = (name) => Model.PRESETS.find((p) => p.name === name).settings
+assert.deepStrictEqual(Model.PRESETS.map((p) => p.name), ["20-20-20", "Hourly", "Lock"])
+assert.deepStrictEqual(Model.DEFAULTS, preset("Hourly"))
+for (const p of Model.PRESETS) assert.deepStrictEqual(Object.keys(p.settings).sort(), Model.PRESET_KEYS.slice().sort())
+assert.strictEqual(Model.matchPreset({}), "Hourly")
+assert.strictEqual(Model.matchPreset(preset("Lock")), "Lock")
+assert.strictEqual(Model.matchPreset(preset("20-20-20")), "20-20-20")
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("20-20-20"), { lockMinutes: 50 })), "20-20-20")
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { workMinutes: 25 })), "")
+assert.strictEqual(Model.matchPreset(Object.assign({}, preset("Hourly"), { workMinutes: "20", lockEnabled: "false" })), "Hourly")
+assert.strictEqual(Model.matchPreset({ lockEnabled: true }), "")
+assert.strictEqual(Model.matchPreset({ workMinutes: 30, breakSeconds: 30, longEnabled: false, lockEnabled: true }), "Lock")
+assert.strictEqual(Model.presetNamed("hourly").name, "Hourly")
+assert.strictEqual(Model.presetNamed(" LOCK ").name, "Lock")
+assert.strictEqual(Model.presetNamed("x"), null)
+assert.strictEqual(Model.presetNamed(undefined), null)
+console.log("presets: ok")

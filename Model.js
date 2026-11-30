@@ -471,8 +471,84 @@ function clockTime(epochMs) {
   return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m
 }
 
+// ---------------------------------------------------------------------------
+// Presets.
+//
+// A preset is a whole break schedule. The current one is derived from the
+// settings, never stored, so a hand edit or a stepper simply turns it into
+// "custom". Holds, the bar icon and the lengths set once in shell.json are
+// not part of any preset: they describe the desk, not the regimen.
+//
+// 20-20-20 is the AAO eye rule. Hourly follows OSHA and HSE (a short break
+// from the screen every hour), with 3 minutes instead of 5 because the stand-up
+// is a fullscreen break. Disabled tiers keep valid numbers so turning one on
+// by hand starts from something sensible.
+// ---------------------------------------------------------------------------
+
+var PRESET_KEYS = ["workMinutes", "breakSeconds", "longEnabled", "longMinutes", "longSeconds",
+                   "lockEnabled", "lockMinutes", "blinkEnabled", "blinkMinutes"]
+
+var PRESETS = [
+  { name: "20-20-20", settings: {
+    workMinutes: 20, breakSeconds: 20, longEnabled: false, longMinutes: 240, longSeconds: 120,
+    lockEnabled: false, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } },
+  { name: "Hourly", settings: {
+    workMinutes: 20, breakSeconds: 20, longEnabled: true, longMinutes: 60, longSeconds: 180,
+    lockEnabled: false, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } },
+  { name: "Lock", settings: {
+    workMinutes: 30, breakSeconds: 30, longEnabled: false, longMinutes: 240, longSeconds: 120,
+    lockEnabled: true, lockMinutes: 45, blinkEnabled: true, blinkMinutes: 10 } }
+]
+
+var DEFAULTS = PRESETS[1].settings
+
+function presetNamed(name) {
+  var wanted = String(name === undefined || name === null ? "" : name).trim().toLowerCase()
+  for (var i = 0; i < PRESETS.length; i++)
+    if (PRESETS[i].name.toLowerCase() === wanted) return PRESETS[i]
+  return null
+}
+
+// Each key with the widget's own fallback, so an entry that never stored a
+// key reads the same here as in the timers.
+function schedulePart(settings) {
+  var out = {}
+  for (var i = 0; i < PRESET_KEYS.length; i++) {
+    var key = PRESET_KEYS[i]
+    var raw = settings ? settings[key] : undefined
+    out[key] = typeof DEFAULTS[key] === "boolean"
+      ? boolSetting(raw, DEFAULTS[key])
+      : clampNumber(raw, DEFAULTS[key], 1, 100000)
+  }
+  return out
+}
+
+// The interval and length of a tier that is off do not change the schedule,
+// so they do not decide the match either.
+function sameSchedule(a, b) {
+  if (a.workMinutes !== b.workMinutes || a.breakSeconds !== b.breakSeconds) return false
+  if (a.longEnabled !== b.longEnabled || a.lockEnabled !== b.lockEnabled
+      || a.blinkEnabled !== b.blinkEnabled) return false
+  if (a.longEnabled && (a.longMinutes !== b.longMinutes || a.longSeconds !== b.longSeconds)) return false
+  if (a.lockEnabled && a.lockMinutes !== b.lockMinutes) return false
+  if (a.blinkEnabled && a.blinkMinutes !== b.blinkMinutes) return false
+  return true
+}
+
+function matchPreset(settings) {
+  var current = schedulePart(settings)
+  for (var i = 0; i < PRESETS.length; i++)
+    if (sameSchedule(current, PRESETS[i].settings)) return PRESETS[i].name
+  return ""
+}
+
 if (typeof module !== "undefined") {
   module.exports.TIERS = TIERS
+  module.exports.PRESET_KEYS = PRESET_KEYS
+  module.exports.PRESETS = PRESETS
+  module.exports.DEFAULTS = DEFAULTS
+  module.exports.presetNamed = presetNamed
+  module.exports.matchPreset = matchPreset
   module.exports.tierPeriod = tierPeriod
   module.exports.tierEnabled = tierEnabled
   module.exports.dueTier = dueTier
