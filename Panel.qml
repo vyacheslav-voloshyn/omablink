@@ -134,24 +134,29 @@ Panel {
       }
 
       Grid {
+        id: tiles
         width: parent.width
-        columns: 3
+        columns: 4
         rowSpacing: Style.spacing.sm
         columnSpacing: Style.spacing.sm
 
+        // "deferred" counts breaks a hold made wait, once each however many
+        // minutes it waited.
         Repeater {
           model: [
             { label: "eye breaks", value: String(root.day.micro) },
             { label: "long breaks", value: String(root.day.long) },
             { label: "locks", value: String(root.day.locks) },
+            { label: "blink hints", value: String(root.day.blinks) },
             { label: "skipped", value: String(root.day.skipped) },
-            { label: "blinks", value: String(root.day.blinks) },
+            { label: "postponed", value: String(root.day.postponed) },
+            { label: "deferred", value: String(root.day.deferred) },
             { label: "screen time", value: Model.formatDuration(root.day.screenSeconds) }
           ]
 
           Rectangle {
             required property var modelData
-            width: (layout.width - Style.spacing.sm * 2) / 3
+            width: (layout.width - Style.spacing.sm * (tiles.columns - 1)) / tiles.columns
             height: tile.implicitHeight + Style.space(14)
             radius: Style.cornerRadius
             color: Style.normalFillFor(root.foreground, Color.accent)
