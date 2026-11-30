@@ -281,10 +281,22 @@ function tiersRestedBy(awaySeconds, settings) {
   return rested.concat(longer)
 }
 
-// The least warning a break gets once something else moved it, such as the
-// end of a hold. A heads-up turned off still leaves a minute.
+// The least warning a break gets once something else moved it: the end of a
+// hold, a settings change. A heads-up turned off still leaves a minute.
 function leadSeconds(settings) {
   return Math.max(Number(settings.headsUpSeconds) || 0, 60)
+}
+
+// A settings change must not bring a break on at once. When the next slot
+// moved or changed tier and now comes sooner than the lead, it is put one
+// lead away. `warn` says a heads-up already sent no longer fits the slot.
+function settleSchedule(elapsed, before, after) {
+  var wasIn = secondsToNext(elapsed, before)
+  var nowIn = secondsToNext(elapsed, after)
+  var changed = nowIn !== wasIn || nextTier(elapsed, before) !== nextTier(elapsed, after)
+  var next = { micro: elapsed.micro || 0, long: elapsed.long || 0, lock: elapsed.lock || 0 }
+  if (changed && nowIn < leadSeconds(after)) next = slotIn(next, after, leadSeconds(after))
+  return { elapsed: next, warn: changed }
 }
 
 // The tier a slot fires as. Every clock keeps running through the typing
@@ -434,6 +446,7 @@ if (typeof module !== "undefined") {
   module.exports.tiersRestedBy = tiersRestedBy
   module.exports.leadSeconds = leadSeconds
   module.exports.firingTier = firingTier
+  module.exports.settleSchedule = settleSchedule
   module.exports.tierDuration = tierDuration
   module.exports.tierTitle = tierTitle
   module.exports.tierTip = tierTip

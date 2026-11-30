@@ -76,6 +76,7 @@ BarWidget {
   property real lastTickMs: 0
   property string headsUpFor: ""
   property var holds: []
+  property var appliedConfig: null
   property real micSeenAt: 0
   property var calendarEvents: []
   property int inputWait: 0
@@ -171,6 +172,20 @@ BarWidget {
     root.deferredOnce = false
     root.releaseWarned = false
   }
+
+  // Every instance runs this, whichever of the panel, `set` or a hand edit
+  // changed the setting.
+  function settleConfig() {
+    var before = root.appliedConfig
+    root.appliedConfig = root.config
+    if (!before) return
+    var settled = Model.settleSchedule(root.elapsed, before, root.config)
+    root.elapsed = settled.elapsed
+    if (settled.warn) root.headsUpFor = ""
+  }
+
+  onConfigChanged: settleConfig()
+  Component.onCompleted: root.appliedConfig = root.config
 
   function requestBreak(kind) {
     if (breaking) return
