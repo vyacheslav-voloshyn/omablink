@@ -80,8 +80,9 @@ being dropped. It waits while:
 
 - a visible window is fullscreen, or plays a video (the player asks Hyprland
   not to blank the screen);
-- an app records the microphone, or a camera or screen share runs through
-  PipeWire; recording a speaker's monitor (cava, EasyEffects) does not count;
+- an app records the microphone, and for 15 s after, so dictation can finish
+  pasting; or a camera or screen share runs through PipeWire; recording a
+  speaker's monitor (cava, EasyEffects) does not count;
 - a window matches `meetingPattern`, or the calendar has a meeting now;
 - you are typing or moving the mouse: the break waits for five quiet seconds,
   at most half a minute;

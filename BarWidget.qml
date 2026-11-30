@@ -72,6 +72,7 @@ BarWidget {
   property real lastTickMs: 0
   property string headsUpFor: ""
   property var holds: []
+  property real micSeenAt: 0
   property var calendarEvents: []
   property int inputWait: 0
 
@@ -211,7 +212,9 @@ BarWidget {
       })
     }
 
-    return { windows: windows, captures: captures, events: root.calendarEvents, now: Date.now() }
+    var now = Date.now()
+    root.micSeenAt = Model.micSeenAt(captures, now, root.micSeenAt)
+    return { windows: windows, captures: captures, micSeenAt: root.micSeenAt, events: root.calendarEvents, now: now }
   }
 
   function refreshHolds() {

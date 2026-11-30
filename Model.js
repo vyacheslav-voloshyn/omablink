@@ -89,6 +89,22 @@ function calendarMeetingNow(events, now) {
   return false
 }
 
+// Dictation pastes its text a few seconds after the recording stops; a break
+// that opens in that gap takes the paste. The hold outlasts the capture.
+var MIC_TAIL_MS = 15000
+
+// Capturing a sink's monitor is a visualiser or an effects chain, not a call.
+function micCapturing(captures) {
+  var list = captures || []
+  for (var i = 0; i < list.length; i++) if (list[i].audio && !list[i].fromSink) return true
+  return false
+}
+
+// When the microphone was last seen recording, carried between samples.
+function micSeenAt(captures, now, previous) {
+  return micCapturing(captures) ? now : (previous || 0)
+}
+
 function holdReasons(facts, config) {
   var reasons = []
   var windows = facts.windows || []
@@ -108,11 +124,11 @@ function holdReasons(facts, config) {
     for (var k = 0; k < windows.length; k++)
       if (windowMatches(config.meetingPattern, windows[k])) add("meeting")
 
-  for (var c = 0; c < captures.length; c++) {
-    // Capturing a sink's monitor is a visualiser or an effects chain, not a call.
-    if (config.pauseOnMicrophone && captures[c].audio && !captures[c].fromSink) add("microphone")
+  var micAt = Number(facts.micSeenAt) || 0
+  if (config.pauseOnMicrophone
+      && (micCapturing(captures) || (micAt > 0 && facts.now >= micAt && facts.now - micAt < MIC_TAIL_MS))) add("microphone")
+  for (var c = 0; c < captures.length; c++)
     if (config.pauseOnVideo && captures[c].video) add("video")
-  }
 
   if (config.pauseOnCalendar && calendarMeetingNow(facts.events, facts.now)) add("calendar")
   return reasons
@@ -167,6 +183,7 @@ if (typeof module !== "undefined") {
     stepValue: stepValue,
     formatRemaining: formatRemaining,
     calendarMeetingNow: calendarMeetingNow,
+    micSeenAt: micSeenAt,
     holdReasons: holdReasons,
     isWatching: isWatching,
     holdWord: holdWord,

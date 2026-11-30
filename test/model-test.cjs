@@ -59,6 +59,19 @@ assert.deepStrictEqual(holds({ windows: [win({ title: "x" })] }, Object.assign({
 assert.deepStrictEqual(holds({ captures: [{ audio: true, video: false, fromSink: true }] }), [])
 assert.deepStrictEqual(holds({ captures: [{ audio: true, video: false, fromSink: false }] }), ["microphone"])
 assert.deepStrictEqual(holds({ captures: [{ audio: false, video: true, fromSink: false }] }), ["video"])
+// Dictation pastes a few seconds after the recording stops, so the hold
+// outlasts the capture by 15 s.
+const mic = [{ audio: true, video: false, fromSink: false }]
+assert.strictEqual(Model.micSeenAt(mic, 50000, 1000), 50000)
+assert.strictEqual(Model.micSeenAt([], 50000, 1000), 1000)
+assert.strictEqual(Model.micSeenAt([{ audio: true, video: false, fromSink: true }], 50000, 0), 0)
+assert.deepStrictEqual(holds({ captures: mic, micSeenAt: 100000, now: 100000 }), ["microphone"])
+assert.deepStrictEqual(holds({ micSeenAt: 100000, now: 114000 }), ["microphone"])
+assert.deepStrictEqual(holds({ micSeenAt: 100000, now: 115000 }), [])
+assert.deepStrictEqual(holds({ micSeenAt: 0, now: 5000 }), [])
+// A wall clock set back must not hold the microphone until it catches up.
+assert.deepStrictEqual(holds({ micSeenAt: 100000, now: 40000 }), [])
+assert.deepStrictEqual(holds({ micSeenAt: 100000, now: 114000 }, Object.assign({}, allHolds, { pauseOnMicrophone: false })), [])
 // Every check obeys its switch.
 assert.deepStrictEqual(holds({ windows: [win({ fullscreen: 1, inhibitingIdle: true, title: "Google Meet" })],
   captures: [{ audio: true, video: true, fromSink: false }] }, {}), [])
