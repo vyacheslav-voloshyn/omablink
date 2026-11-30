@@ -211,6 +211,11 @@ const longEyeBreak = Object.assign({}, settings, { breakSeconds: 300, longSecond
 assert.deepStrictEqual(Model.tiersRestedBy(60, longEyeBreak), ["micro", "long", "lock"])
 assert.deepStrictEqual(Model.tiersRestedBy(60, Object.assign({}, longEyeBreak, { longEnabled: false, lockEnabled: false })), [])
 
+// Coming back, the rest is asked for unless the machine was asleep.
+assert.deepStrictEqual(Model.restOnReturn(10, false, settings), { tiers: [], ask: false })
+assert.deepStrictEqual(Model.restOnReturn(30, false, settings), { tiers: ["micro"], ask: true })
+assert.deepStrictEqual(Model.restOnReturn(600, true, settings), { tiers: ["micro", "long", "lock"], ask: false })
+
 // The label counts down to the next slot, and names what that slot will be.
 assert.strictEqual(Model.secondsToNext({ micro: 0, long: 0, lock: 0 }, settings), 1200)
 assert.strictEqual(Model.secondsToNext({ micro: 1190, long: 0, lock: 2695 }, settings), 10)

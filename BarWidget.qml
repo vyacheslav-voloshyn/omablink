@@ -77,6 +77,13 @@ BarWidget {
   property bool deferredOnce: false
   property bool releaseWarned: false
   property int idleTicks: 0
+  property bool suspendedAway: false
+  // Tiers an absence would rest, while the card asks whether it did.
+  property var restTiers: []
+  property int restLeft: 0
+  readonly property bool asking: restTiers.length > 0
+  // An unanswered card usually means nobody is there to answer it.
+  readonly property int restAskSeconds: 10
   property real lastTickMs: 0
   property string headsUpFor: ""
   property var holds: []
@@ -97,7 +104,7 @@ BarWidget {
   readonly property string statePath: Quickshell.env("HOME") + "/.local/state/omarchy/omablink.json"
 
   readonly property bool away: config.pauseOnIdle && idleMonitor.isIdle && !Model.isWatching(holds)
-  readonly property bool counting: !breaking && !paused && !away
+  readonly property bool counting: !breaking && !paused && !away && !asking
   readonly property int secondsToNext: Model.secondsToNext(elapsed, config)
 
   // While a hold is on, the countdown is not the news: the break will wait
@@ -115,6 +122,7 @@ BarWidget {
     if (breaking) return Model.tierTitle(breakKind) + " — " + breakRemaining + "s left"
     if (paused) return "Paused until " + Model.clockTime(pausedUntil)
     if (away) return "Away — timer held"
+    if (asking) return "Did you rest? Counts as rested in " + restLeft + "s"
     return Model.holdStatus(Model.nextLabel(Model.firingTier(Model.nextTier(elapsed, config), headsUpFor, config)),
                             secondsToNext, holds, deferReason !== "" || inputWait > 0)
   }
@@ -189,6 +197,17 @@ BarWidget {
 
   onConfigChanged: settleConfig()
   Component.onCompleted: root.appliedConfig = root.config
+
+  function answerRested() {
+    if (!root.asking) return
+    var tiers = root.restTiers
+    root.restTiers = []
+    root.resetTiers(tiers)
+  }
+
+  function answerNotRested() {
+    root.restTiers = []
+  }
 
   function requestBreak(kind) {
     if (breaking) return
@@ -265,6 +284,7 @@ BarWidget {
     root.deferredOnce = false
     root.releaseWarned = false
     root.blinkElapsed = 0
+    root.restTiers = []
     root.breakKind = tier
     root.breakRemaining = Model.tierDuration(tier, root.config)
     root.breaking = true
@@ -478,7 +498,10 @@ BarWidget {
       var now = Date.now()
       var gap = root.lastTickMs > 0 ? (now - root.lastTickMs) / 1000 - 1 : 0
       root.lastTickMs = now
-      if (gap > 5) root.idleTicks += Math.round(gap)
+      if (gap > 5) {
+        root.idleTicks += Math.round(gap)
+        root.suspendedAway = true
+      }
 
       if (root.breaking) {
         // The finale is still playing; the break itself is already over.
@@ -490,6 +513,12 @@ BarWidget {
 
       root.refreshHolds()
 
+      if (root.asking) {
+        root.restLeft -= 1
+        if (root.restLeft <= 0) root.answerRested()
+        return
+      }
+
       if (root.paused && Date.now() >= root.pausedUntil) root.resumeTimers()
       if (root.paused) return
 
@@ -498,13 +527,19 @@ BarWidget {
         return
       }
 
-      // Back from an absence: every break that fits in it already happened
-      // away from the screen.
+      // Back from an absence: every break that fits in it may already have
+      // happened away from the screen.
       if (root.idleTicks > 0) {
-        var rested = Model.tiersRestedBy(root.idleTicks, root.config)
+        var back = Model.restOnReturn(root.idleTicks, root.suspendedAway, root.config)
         root.idleTicks = 0
-        if (rested.length > 0) {
-          root.resetTiers(rested)
+        root.suspendedAway = false
+        if (back.ask) {
+          root.restTiers = back.tiers
+          root.restLeft = root.restAskSeconds
+          return
+        }
+        if (back.tiers.length > 0) {
+          root.resetTiers(back.tiers)
           return
         }
       }
@@ -658,6 +693,13 @@ BarWidget {
     message: "Blink"
   }
 
+  RestCard {
+    shown: root.asking
+    secondsLeft: root.restLeft
+    onRested: root.broadcast("answerRested")
+    onNotRested: root.broadcast("answerNotRested")
+  }
+
   Loader {
     id: overlayLoader
     active: root.breaking
@@ -738,6 +780,7 @@ BarWidget {
         panelStatus: panelLoader.status,
         panelOpened: panelLoader.item ? panelLoader.item.opened : null,
         away: root.away,
+        asking: root.asking,
         holds: root.holds,
         calendarEvents: root.calendarEvents.length,
         paused: root.paused,

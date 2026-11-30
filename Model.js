@@ -292,6 +292,15 @@ function tiersRestedBy(awaySeconds, settings) {
   return rested.concat(longer)
 }
 
+// Coming back from an absence: which tiers it rested, and whether to ask.
+// Reading without touching anything looks the same as being away, so the
+// rest is asked for. A suspend leaves no doubt: nobody reads a sleeping
+// screen.
+function restOnReturn(awaySeconds, suspended, settings) {
+  var tiers = tiersRestedBy(awaySeconds, settings)
+  return { tiers: tiers, ask: tiers.length > 0 && !suspended }
+}
+
 // The least warning a break gets once something else moved it: the end of a
 // hold, a settings change. A heads-up turned off still leaves a minute.
 function leadSeconds(settings) {
@@ -463,6 +472,7 @@ if (typeof module !== "undefined") {
   module.exports.dueTier = dueTier
   module.exports.tiersResetBy = tiersResetBy
   module.exports.tiersRestedBy = tiersRestedBy
+  module.exports.restOnReturn = restOnReturn
   module.exports.leadSeconds = leadSeconds
   module.exports.firingTier = firingTier
   module.exports.settleSchedule = settleSchedule
